@@ -16,13 +16,16 @@ one is beat one and whether a bar has 3 or 4 beats, aligned with what the
 listener hears through the client's block acknowledgements. Beats per bar and
 beat one can also be set by hand.
 
-Only numpy, so it also runs in the Lighthouse venv.
+The STFT, spectral flux, autocorrelation and frame/frequency conversions are
+librosa's (installed with magenta-rt). The steps librosa has no identical
+version of (mean removal, tempo prior, lag refinement, chroma mapping) are here.
 """
 
 import threading
 import time
 from collections import Counter, deque
 
+import librosa
 import numpy as np
 
 SAMPLE_RATE = 48000
@@ -31,6 +34,7 @@ MIN_SPEED, MAX_SPEED = 0.75, 1.3  # speeding up needs rtf > speed
 SPEED_TIME_CONSTANT = 1.5  # seconds for the speed to move ~63% of the way to its goal
 BEAT_TIMEOUT = 3.0  # seconds without beats before the conductor tempo is dropped
 DEFAULT_BEATS_PER_BAR = 4  # 4/4 until set otherwise (None would detect it)
+DEFAULT_HALF_TIME = False  # target tempo taken as quarter notes; True also allows half/double time
 
 
 class TempoEstimator:
@@ -88,22 +92,25 @@ class TempoEstimator:
 
     @classmethod
     def spectrogram(cls, audio):
-        """Magnitude spectra of 43ms frames every 5ms: (frames, FRAME // 2 + 1)."""
-        frames = np.lib.stride_tricks.sliding_window_view(audio, cls.FRAME)[::cls.HOP]
-        return np.abs(np.fft.rfft(frames * np.hanning(cls.FRAME), axis=1))
+        """Magnitude spectra of 43ms frames every 5ms: (frames, FRAME // 2 + 1).
+        Symmetric Hann window (librosa's "hann" is the periodic one), no padding."""
+        return np.abs(librosa.stft(audio, n_fft=cls.FRAME, hop_length=cls.HOP,
+                                   window=np.hanning(cls.FRAME), center=False)).T
 
     @classmethod
     def onset_envelope(cls, mag):
         """Spectral flux of `mag` (or of some of its frequency bins), with the
-        slowly changing loudness removed. Value i is the onset at frame i + 1."""
-        flux = np.maximum(np.diff(np.log1p(100 * mag), axis=0), 0).sum(axis=1)
-        k = int(cls.RATE / cls.HOP / 2)
+        slowly changing loudness removed. Value i is the onset at frame i + 1
+        (librosa pads one leading zero, dropped here)."""
+        flux = librosa.onset.onset_strength(S=np.log1p(100 * mag.T), lag=1, max_size=1,
+                                            center=False, aggregate=np.sum)[1:]
+        k = int(cls.RATE / cls.HOP / 2)  # librosa's detrend is a different filter
         return np.maximum(flux - np.convolve(flux, np.ones(k) / k, mode="same"), 0)
 
     @classmethod
     def frame_time(cls, i):
         """Time of frame i's centre, in seconds from the start of the audio."""
-        return (i * cls.HOP + cls.FRAME / 2) / cls.RATE
+        return librosa.frames_to_time(i, sr=cls.RATE, hop_length=cls.HOP, n_fft=cls.FRAME)
 
     @classmethod
     def estimate(cls, audio):
@@ -111,10 +118,9 @@ class TempoEstimator:
         env_rate = cls.RATE / cls.HOP
         if not flux.any():
             return None
-        spec_ac = np.fft.rfft(flux, 2 * len(flux))
-        ac = np.fft.irfft(spec_ac * np.conj(spec_ac))[:len(flux)]
+        ac = librosa.autocorrelate(flux)
         lags = np.arange(int(env_rate * 60 / 200), int(env_rate * 60 / 60) + 1)
-        bpms = 60 * env_rate / lags
+        bpms = librosa.tempo_frequencies(len(flux), hop_length=cls.HOP, sr=cls.RATE)[lags]
         prior = np.exp(-0.5 * (np.log2(bpms / cls.PRIOR_BPM) / cls.PRIOR_OCTAVES) ** 2)
         score = ac[lags] * prior
         i = int(np.argmax(score))
@@ -187,7 +193,7 @@ class BeatGrid:
         env = E.onset_envelope(mag)
         if not env.any():
             return
-        freqs = np.fft.rfftfreq(E.FRAME, 1 / E.RATE)
+        freqs = librosa.fft_frequencies(sr=E.RATE, n_fft=E.FRAME)
         bass = E.onset_envelope(mag[:, (freqs > 0) & (freqs < self.BASS_HZ)])
         smooth = lambda x: np.convolve(x, np.hanning(7) / np.hanning(7).sum(), mode="same")
         env, bass = smooth(env), smooth(bass)
@@ -216,7 +222,7 @@ class BeatGrid:
         frame_t = start_t + E.frame_time(np.arange(len(mag)))
         env_t = env_time(np.arange(len(env)))
         band = (freqs >= self.CHROMA_HZ[0]) & (freqs <= self.CHROMA_HZ[1])
-        pitch_class = np.round(12 * np.log2(freqs[band] / 440.0) + 69).astype(int) % 12
+        pitch_class = np.round(librosa.hz_to_midi(freqs[band])).astype(int) % 12
         chroma = mag[:, band] @ np.eye(12)[pitch_class]
         nums, feats = [], []
         j = 1
@@ -361,7 +367,8 @@ class Stretcher:
 
 
 def _fold(ratio):
-    """Pick ratio, 2x or 1/2x, whichever is closest to 1 (half/double-time)."""
+    """Pick ratio, 2x or 1/2x, whichever is closest to 1 (half/double-time).
+    Only used when half-time matching is on (`TempoController.set_half_time`)."""
     return min((ratio * f for f in (0.5, 1.0, 2.0)), key=lambda r: abs(np.log(r)))
 
 
@@ -382,6 +389,10 @@ class TempoController:
         self.target_bpm = None
         self.speed = 1.0
         self._last_beat_wall = 0.0
+        # off: the target is the tempo to play, in quarter notes (speed = target / model bpm).
+        # on: the target may also be met at half or double time, whichever needs the least
+        # stretching. Kept across sessions (reset() doesn't touch it).
+        self.half_time = DEFAULT_HALF_TIME
         self.reset()
 
     def reset(self):
@@ -414,6 +425,11 @@ class TempoController:
             self.mode, self.target_bpm = "free", None
             self._beats.reset()
 
+    def set_half_time(self, enabled):
+        """Allow (True) or forbid (False) meeting the target at half/double time."""
+        with self._lock:
+            self.half_time = bool(enabled)
+
     def _goal_speed(self):
         if self.mode == "conduct":
             if time.time() - self._last_beat_wall > BEAT_TIMEOUT:
@@ -425,7 +441,8 @@ class TempoController:
             return 1.0
         if target is None or self._model.bpm is None:  # still calibrating
             return self.speed
-        return float(np.clip(_fold(target / self._model.bpm), MIN_SPEED, MAX_SPEED))
+        ratio = target / self._model.bpm
+        return float(np.clip(_fold(ratio) if self.half_time else ratio, MIN_SPEED, MAX_SPEED))
 
     def process(self, samples):
         """Model audio in, stretched audio out. Called once per generated block."""
@@ -517,5 +534,6 @@ class TempoController:
                 "measured_output_bpm": self._output.bpm,  # independent check of heard_bpm
                 "target_bpm": self.target_bpm,
                 "conductor_bpm": self._beats.bpm,
+                "half_time": self.half_time,  # target may be met at half/double time
                 **self._bar(),
             }

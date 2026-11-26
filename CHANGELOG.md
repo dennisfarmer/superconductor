@@ -9,9 +9,11 @@ The release list keeps every version's commits. GHCR keeps those two images and 
 
 ## [Unreleased]
 
+- Half/double-time tempo matching is now a toggle, off by default: a target bpm (or the conductor's tempo) is the quarter-note tempo to play. `POST /tempo/half_time {"enabled": true}` (or the checkbox on `/tempo`) turns the old behaviour back on; `GET /tempo/status` reports `half_time`.
 - Playback (`/stream/playback`) and input (`/stream/input`) are separate websockets. One player on playback; the client steers generation on input.
 - The release image is `server_container/Dockerfile`. macOS setup uses `environment_macbook.yml`; lh2300 uses `requirements_lighthouse.txt`. Checkpoints stay on scratch (`MAGENTA_HOME`).
 - `make sif` pulls the latest release image. `make sif-dev` pulls the dev image pushed with `make image-push`.
+- Tempo estimation and the beat grid use librosa's STFT, onset strength and autocorrelation (same results as before). `librosa` is now listed in `requirements_lighthouse.txt`; it was already installed with magenta-rt.
 - `make server` runs setup when the environment is missing or its inputs changed. `make server-singularity` pulls the release image when `superconductor_server.sif` is not in the checkout.
 
 ## Release workflow

@@ -3,3 +3,4 @@
 magenta-rt[jax]==2.0.3
 jax[cuda12]
 aiohttp
+librosa

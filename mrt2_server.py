@@ -87,8 +87,11 @@ before it is sent, so blocks are 200ms / speed long. Plain HTTP, any client:
   POST /tempo/beat      {t?}     one conductor beat (t: seconds, sender's clock)
   POST /tempo/target    {bpm}    exact target tempo
   POST /tempo/free      null     no target (speed 1)
+  POST /tempo/half_time {enabled}  true: a target may be met at half or double
+                        time (whichever needs the least stretching); false
+                        (default): the target is the quarter-note tempo
   GET  /tempo/status    mode, speed, stretching, conductor_holding, model_bpm,
-                        heard_bpm, conductor_bpm, ...; inputs: what shapes the
+                        heard_bpm, conductor_bpm, half_time, ...; inputs: what shapes the
                         generation (session, recipe, controls, notes, drums,
                         pattern_id);
                         and the beat being heard: playing, beat (0 = beat one),
@@ -528,6 +531,7 @@ class MRT2Server:
         self._app.router.add_post("/tempo/beat", self._beat)
         self._app.router.add_post("/tempo/target", self._target)
         self._app.router.add_post("/tempo/free", self._free)
+        self._app.router.add_post("/tempo/half_time", self._half_time)
         self._app.router.add_get("/tempo/status", self._status)
         self._app.router.add_post("/tempo/meter", self._meter)
         self._app.router.add_post("/tempo/downbeat", self._downbeat)
@@ -556,6 +560,13 @@ class MRT2Server:
 
     async def _free(self, request):
         self._generator.tempo.set_free()
+        return web.json_response(self._generator.tempo.status())
+
+    async def _half_time(self, request):
+        body = await request.json() if request.can_read_body else None
+        if not isinstance(body, dict) or not isinstance(body.get("enabled"), bool):
+            return web.json_response({"error": 'expected {"enabled": true | false}'}, status=400)
+        self._generator.tempo.set_half_time(body["enabled"])
         return web.json_response(self._generator.tempo.status())
 
     async def _status(self, request):
