@@ -26,7 +26,7 @@ CUDA_VISIBLE_DEVICES=1 ollama serve
 CUDA_VISIBLE_DEVICES=1 make describe
 ```
 
-The client stays on CPU and does not open either GPU. In the container image the same split is `SC_DESCRIBE_GPU=1`.
+Under `Exclusive_Process` the client stays on CPU and does not open either GPU. In Default compute mode its tracking models share the first L40S. To put the music server on one card and the client, Ollama and this server on the other in shared mode, see [LIGHTHOUSE_GPU_SHARING.md](../../docs/LIGHTHOUSE_GPU_SHARING.md). In the container image the same split is `SC_DESCRIBE_GPU=1`.
 
 `make client DESCRIBE=1` and `make client-singularity DESCRIBE=1` start this server only when a CUDA device can be opened. If the L40S is already taken, or there is no GPU, they print that the describe server needs a GPU and continue as `make client` or `make client-singularity`. Ollama is a separate process from this one. Under `Exclusive_Process` only one of them can hold a given card.
 

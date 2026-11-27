@@ -15,6 +15,9 @@
 #   DESCRIBE_MODEL    describe server's vision model (default qwen2.5vl:3b)
 #   OLLAMA_MODELS     where Ollama keeps weights (default: the copy in the image,
 #                     or /data/ollama once that directory has its own models)
+#   CUDA_VISIBLE_DEVICES  set by make client-singularity GPU=x: every service sees only
+#                     that GPU (docs/LIGHTHOUSE_GPU_SHARING.md). Do not combine with
+#                     SC_DESCRIBE_GPU, whose index would then be inside that one GPU.
 #
 # Everything written goes under /data (a Docker volume, or a bind mount on the cluster).
 set -Eeuo pipefail
@@ -103,9 +106,11 @@ if [ "$describe_ok" = 1 ]; then
         # SC_DESCRIBE_GPU=1 puts Ollama on the second GPU. Exclusive_Process is per
         # card, so this process can own that L40S while the music server owns the first.
         # An empty CUDA_VISIBLE_DEVICES would hide every GPU, so set it only when asked.
-        if [ -n "${SC_DESCRIBE_GPU:-}" ]; then export CUDA_VISIBLE_DEVICES=$SC_DESCRIBE_GPU; fi
-        OLLAMA_HOST=127.0.0.1:$SC_OLLAMA_PORT ollama serve > /data/run/ollama.log 2>&1 &
-        unset CUDA_VISIBLE_DEVICES
+        # The subshell keeps it from the other services, which keep GPU=x's value.
+        (
+            if [ -n "${SC_DESCRIBE_GPU:-}" ]; then export CUDA_VISIBLE_DEVICES=$SC_DESCRIBE_GPU; fi
+            OLLAMA_HOST=127.0.0.1:$SC_OLLAMA_PORT exec ollama serve > /data/run/ollama.log 2>&1
+        ) &
         pids+=($!)
         wait_for "$OLLAMA_URL/api/tags" Ollama
         if ! OLLAMA_HOST=127.0.0.1:$SC_OLLAMA_PORT ollama show "$DESCRIBE_MODEL" > /dev/null 2>&1; then
@@ -120,12 +125,13 @@ if [ "$describe_ok" = 1 ]; then
         svg_args=(--svg-model /opt/models/svgen --svg-backend transformers)
     fi
     # Same card as Ollama. Unset SC_DESCRIBE_GPU leaves both on the default GPU.
-    if [ -n "${SC_DESCRIBE_GPU:-}" ]; then export CUDA_VISIBLE_DEVICES=$SC_DESCRIBE_GPU; fi
-    HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 HF_HOME=/data/huggingface \
-        python "$SC/client/superconductor_client/describe/describe_server.py" \
-        --model "$DESCRIBE_MODEL" --port 9106 --ollama_url "$OLLAMA_URL" \
-        --keep_alive 0 "${svg_args[@]}" &
-    unset CUDA_VISIBLE_DEVICES
+    (
+        if [ -n "${SC_DESCRIBE_GPU:-}" ]; then export CUDA_VISIBLE_DEVICES=$SC_DESCRIBE_GPU; fi
+        HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 HF_HOME=/data/huggingface \
+            exec python "$SC/client/superconductor_client/describe/describe_server.py" \
+            --model "$DESCRIBE_MODEL" --port 9106 --ollama_url "$OLLAMA_URL" \
+            --keep_alive 0 "${svg_args[@]}"
+    ) &
     pids+=($!)
 fi
 

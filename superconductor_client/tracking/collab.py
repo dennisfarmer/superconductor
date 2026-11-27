@@ -130,12 +130,13 @@ class CollabFrontend:
         t = cfg["tracking"]
         self.mode = t.get("mode", "unsupervised")
         unsupervised = self.mode == "unsupervised"
-        # The client stays off the GPU on Linux. The L40S is Exclusive_Process, so the
-        # music server keeps it. A Mac leaves this unset and the embedder uses MPS.
+        # On Linux the client uses the GPU only when it is shared ("shared": Default
+        # compute mode). Under Exclusive_Process the music server keeps the L40S and
+        # this runs on CPU. A Mac leaves this unset and the embedder uses MPS.
         # An explicit embed_device (the container's "cuda") is kept.
         embed_device = t.get("embed_device")
         if embed_device is None and os.uname().sysname != "Darwin":
-            embed_device = "cpu"
+            embed_device = "shared"
         self.tracker = ObjectTracker(model=t["model"], classes=t.get("classes"),
                                      conf=t.get("conf", 0.3), imgsz=t.get("imgsz", 480),
                                      device=t.get("device"),
@@ -1199,8 +1200,9 @@ def _find_atlas(svc, search=True):
                    "Overrides [music] where.")
 @click.option("--describe-server", default=None,
               help="Override [describe].server_url (describe server for one-time object descriptions).")
-@click.option("--device", default=None, type=click.Choice(["cpu", "mps", "cuda"]),
-              help="Override [tracking].device (where YOLO runs in compatibility mode).")
+@click.option("--device", default=None, type=click.Choice(["cpu", "shared", "mps", "cuda"]),
+              help="Override [tracking].device (where YOLO runs in compatibility mode; "
+                   "shared: the GPU if its compute mode is Default, otherwise CPU).")
 @click.option("--detection", default=None, type=click.Choice(["auto", "browser", "container"]),
               help="Override [web].detection (where YOLOE + BoT-SORT run; auto: the browser if it has WebGPU).")
 @click.option("--mode", default=None, type=click.Choice(["unsupervised", "calibration"]),

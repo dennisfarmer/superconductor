@@ -5,6 +5,10 @@ Several processes can share an L40S when its compute mode is Default.
 so the check is allocating a tensor. `cudaErrorDevicesUnavailable` is that
 refusal: the card is in Exclusive_Process, and the first process to use it
 keeps it. This falls back to CPU instead of crashing.
+
+The device "shared" asks for the GPU only when its compute mode is Default.
+Allocating alone cannot tell: under Exclusive_Process a client that starts
+before the music server would succeed and then keep the card from it.
 """
 
 _told = set()
@@ -69,6 +73,27 @@ def cuda_state():
     return "ok"
 
 
+def cuda_compute_mode():
+    """nvidia-smi's compute mode of the first visible GPU ("Default",
+    "Exclusive_Process", "Prohibited"), or None without a GPU or nvidia-smi."""
+    import os
+    import subprocess
+    visible = os.environ.get("CUDA_VISIBLE_DEVICES")
+    if visible is not None and not visible.strip():
+        return None  # an empty CUDA_VISIBLE_DEVICES hides every GPU
+    cmd = ["nvidia-smi", "--query-gpu=compute_mode", "--format=csv,noheader"]
+    if visible:
+        cmd += ["-i", visible.split(",")[0].strip()]
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    lines = proc.stdout.strip().splitlines()
+    if proc.returncode != 0 or not lines:
+        return None
+    return lines[0].strip()
+
+
 def _mps_available():
     import torch
     backend = getattr(torch.backends, "mps", None)
@@ -81,12 +106,21 @@ def _mps_available():
 
 
 def resolve_device(device=None, what="This model"):
-    """cpu stays cpu. Otherwise cuda, then mps, then cpu.
+    """cpu stays cpu. "shared" is cuda when the GPU is in Default compute mode
+    (shared with the music server), otherwise cpu. Anything else: cuda, then mps, then cpu.
 
     Exclusive_Process counts as unavailable: the first process already has the L40S.
     """
     if device == "cpu":
         return "cpu"
+    if device == "shared":
+        mode = cuda_compute_mode()
+        if mode is None:
+            return "cpu"
+        if mode != "Default":
+            tell(what)
+            return "cpu"
+        return "cuda" if cuda_state() == "ok" else "cpu"
     has_mps = _mps_available()
     cuda = cuda_state()
     if device == "cuda" and cuda == "ok":

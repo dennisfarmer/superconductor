@@ -154,6 +154,8 @@ On the Macbook Pro, open a tunnel and leave it open:
 ssh -N -L 8080:lh2300:8080 YOUR_UNIQNAME@lighthouse.arc-ts.umich.edu
 ```
 
+With two GPUs, `GPU=x` keeps the server on one and the client on the other: [docs/LIGHTHOUSE_GPU_SHARING.md](docs/LIGHTHOUSE_GPU_SHARING.md).
+
 A `.sif` already in the checkout is reused. When a new release is published, run `make sif` in the server checkout and in the client checkout, then start them again. For a dev image, `make sif-dev`, then `make server-singularity-dev` / `make client-singularity-dev`.
 
 `server.localhost` is only the Singularity column. The gateway on port 8080 answers that name for the music server. The other columns do not use it. `midi.localhost` is the same kind of name, for the MIDI player. Chrome, Edge, and Firefox send `*.localhost` to this machine, so both work through the port 8080 tunnel.

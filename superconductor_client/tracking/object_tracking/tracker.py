@@ -67,6 +67,8 @@ class ObjectTracker:
         `identity`: extra IdentityRegistry settings (thresholds, see identity.py)
         """
         self.device = resolve_device(device, "Detection")
+        if embedder:
+            embed_device = resolve_device(embed_device, "Recognition")
         if "cpu" in (self.device, embed_device):
             # NNPACK can't start on CPUs without AVX2 (e.g. the amd64 container emulated on
             # a Mac) and logs "Could not initialize NNPACK!" on every conv; torch's other

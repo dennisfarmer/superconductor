@@ -11,4 +11,5 @@ How to run the client is [the README at the root of this checkout](../README.md)
 | [CLIENT_PLAN.md](CLIENT_PLAN.md) | Notes on browser detection and tracking |
 | [GETTING_STARTED.md](GETTING_STARTED.md) | Earlier notes on recognition and the object library |
 | [BRANCH_COMPATABILITY_WITH_WEBCLIENT.md](BRANCH_COMPATABILITY_WITH_WEBCLIENT.md) | What the other branches still need for the container |
+| [LIGHTHOUSE_GPU_SHARING.md](LIGHTHOUSE_GPU_SHARING.md) | Music server on one lh2300 GPU, everything else on the other (`GPU=x`) |
 | [CLIENT_CONTAINER.md](CLIENT_CONTAINER.md) | Pointer to [client_container/README.md](../client_container/README.md) |

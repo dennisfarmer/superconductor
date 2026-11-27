@@ -61,6 +61,20 @@
 #                     DESCRIBE=1 also starts Ollama and the describe server.
 #   make client-singularity-dev   run the dev .sif, pulling it if the file is absent
 #                     (SC_DATA=... for /data). These do not run `make setup`.
+#   make server-singularity       the server image, from ../superconductor_server
+#                     (its make server-singularity), so GPU=x below applies to it too
+#
+# GPU=x (optional, lh2300 with two GPUs; see docs/LIGHTHOUSE_GPU_SHARING.md):
+#   Runs that rule with CUDA_VISIBLE_DEVICES=x, so its processes see only GPU x.
+#   Unset, nothing changes: every process sees every GPU. Use it to keep the music
+#   server alone on one GPU and everything else on the other:
+#     make server GPU=0                (or make server-singularity GPU=0)
+#     make client GPU=1 DESCRIBE=1     (or make client-singularity GPU=1 DESCRIBE=1)
+#   With the allocation in shared (Default) mode, the client's processes (tracking,
+#   describe, conducting, midi) then share GPU 1, and the server has GPU 0 to itself.
+#   Pin the server too: JAX reserves most of the memory of every GPU it can see.
+#   A new rule that starts a process on lh2300 puts $(GPU_ENV) in front of its
+#   command (or $(GPU_SINGULARITY) in a singularity run) so it honors GPU=x.
 
 ENV_NAME ?= sc_env
 ENV_PREFIX := $(shell conda info --base 2>/dev/null)/envs/$(ENV_NAME)
@@ -72,6 +86,11 @@ else
 IN_ENV := PATH="$(CURDIR)/.venv/bin:$$PATH" PYTHONPATH="$(CURDIR)"
 endif
 ARGS ?=
+# GPU=x: run with only GPU x visible (see the top of this file). Unset: all GPUs.
+# CUDA_DEVICE_ORDER=PCI_BUS_ID makes x the index nvidia-smi shows.
+GPU ?=
+GPU_ENV := $(if $(GPU),CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=$(GPU),)
+GPU_SINGULARITY := $(if $(GPU),--env CUDA_DEVICE_ORDER=PCI_BUS_ID --env CUDA_VISIBLE_DEVICES=$(GPU),)
 # set DESCRIBE=1 to install and start the describe server with the client
 DESCRIBE ?=
 DESCRIBE_MODEL ?= qwen2.5vl:3b
@@ -103,7 +122,7 @@ SC_DATA ?= /scratch/aimusic_project_root/aimusic_project/shared_data/sc_data_$(U
 # Loads Singularity, sets the cache and ghcr.io login, then returns.
 SINGULARITY_SETUP := /scratch/aimusic_project_root/aimusic_project/shared_data/.singularity/singularity-setup.sh
 
-.PHONY: setup setup-stamp ensure-setup worktrees server describe midi atlas conduct conduct-remote playback touchdesigner client client-local client-remote vision test check-env audio audio-local audio-remote audio-cluster web-deps web-model \
+.PHONY: setup setup-stamp ensure-setup worktrees server server-singularity describe midi atlas conduct conduct-remote playback touchdesigner client client-local client-remote vision test check-env audio audio-local audio-remote audio-cluster web-deps web-model \
 	image image-push sif sif-dev client-singularity client-singularity-dev
 
 # macOS: sc_env from environment.yml, created if it is missing.
@@ -185,23 +204,28 @@ worktrees:
 	@git worktree list
 
 # command-line variables (MODEL=..., ARGS=...) reach the sub-make through MAKEFLAGS
+# GPU=x reaches every process below a rule through $(GPU_ENV)'s environment
 server:
-	$(MAKE) -C $(SERVER_DIR) server ENV_NAME=$(ENV_NAME)
+	$(GPU_ENV) $(MAKE) -C $(SERVER_DIR) server ENV_NAME=$(ENV_NAME)
+
+# singularity run passes the environment on, so CUDA_VISIBLE_DEVICES reaches the image
+server-singularity:
+	$(GPU_ENV) $(MAKE) -C $(SERVER_DIR) server-singularity
 
 describe:
-	$(MAKE) -C $(DESCRIBE_DIR) describe ENV_NAME=$(ENV_NAME)
+	$(GPU_ENV) $(MAKE) -C $(DESCRIBE_DIR) describe ENV_NAME=$(ENV_NAME)
 
 midi:
-	$(MAKE) -C $(MIDI_DIR) player ENV_NAME=$(ENV_NAME)
+	$(GPU_ENV) $(MAKE) -C $(MIDI_DIR) player ENV_NAME=$(ENV_NAME)
 
 atlas:
-	$(MAKE) -C $(ATLAS_DIR) atlas
+	$(GPU_ENV) $(MAKE) -C $(ATLAS_DIR) atlas
 
 conduct:
-	$(MAKE) -C $(CONDUCT_DIR) conduct ENV_NAME=$(ENV_NAME)
+	$(GPU_ENV) $(MAKE) -C $(CONDUCT_DIR) conduct ENV_NAME=$(ENV_NAME)
 
 conduct-remote:
-	$(MAKE) -C $(CONDUCT_DIR) conduct-remote ENV_NAME=$(ENV_NAME)
+	$(GPU_ENV) $(MAKE) -C $(CONDUCT_DIR) conduct-remote ENV_NAME=$(ENV_NAME)
 
 playback:
 	$(MAKE) -C $(PLAYBACK_DIR) playback
@@ -211,18 +235,18 @@ touchdesigner:
 
 client: ensure-setup web-deps
 	$(MAKE) -C $(CONDUCT_DIR) web-deps
-	$(IN_ENV) python -m superconductor_client $(if $(DESCRIBE),--describe,) $(ARGS)
+	$(GPU_ENV) $(IN_ENV) python -m superconductor_client $(if $(DESCRIBE),--describe,) $(ARGS)
 
 client-local: ensure-setup web-deps
 	$(MAKE) -C $(CONDUCT_DIR) web-deps
-	$(IN_ENV) python -m superconductor_client --where local $(if $(DESCRIBE),--describe,) $(ARGS)
+	$(GPU_ENV) $(IN_ENV) python -m superconductor_client --where local $(if $(DESCRIBE),--describe,) $(ARGS)
 
 client-remote: ensure-setup web-deps
 	$(MAKE) -C $(CONDUCT_DIR) web-deps
-	$(IN_ENV) python -m superconductor_client --where remote $(if $(DESCRIBE),--describe,) $(ARGS)
+	$(GPU_ENV) $(IN_ENV) python -m superconductor_client --where remote $(if $(DESCRIBE),--describe,) $(ARGS)
 
 vision: check-env web-deps
-	$(IN_ENV) python -m superconductor_client.tracking.collab --no-music $(ARGS)
+	$(GPU_ENV) $(IN_ENV) python -m superconductor_client.tracking.collab --no-music $(ARGS)
 
 audio: check-env
 	$(IN_ENV) python audio_receiver.py $(ARGS)
@@ -244,6 +268,7 @@ test: check-env
 	$(IN_ENV) python tests/test_addresses.py
 	$(IN_ENV) python tests/test_web_client.py
 	$(IN_ENV) python tests/test_svg_model.py
+	$(IN_ENV) python tests/test_torch_device.py
 	node --test superconductor_client/tracking/tracker_js/test/*.test.js
 
 IMAGE_BUILD := docker buildx build --platform linux/amd64 --provenance=false --sbom=false \
@@ -280,11 +305,11 @@ $(SIF_DEV):
 
 client-singularity: $(SIF)
 	mkdir -p $(SC_DATA)
-	bash -c 'source $(SINGULARITY_SETUP) && singularity run --nv --bind $(SC_DATA):/data --env SC_WHERE=$(if $(SC_WHERE),$(SC_WHERE),cluster) --env SC_SERVICES="$(SC_SERVICES)" $(SIF)'
+	bash -c 'source $(SINGULARITY_SETUP) && singularity run --nv --bind $(SC_DATA):/data --env SC_WHERE=$(if $(SC_WHERE),$(SC_WHERE),cluster) --env SC_SERVICES="$(SC_SERVICES)" $(GPU_SINGULARITY) $(SIF)'
 
 client-singularity-dev: $(SIF_DEV)
 	mkdir -p $(SC_DATA)
-	bash -c 'source $(SINGULARITY_SETUP) && singularity run --nv --bind $(SC_DATA):/data --env SC_WHERE=$(if $(SC_WHERE),$(SC_WHERE),cluster) --env SC_SERVICES="$(SC_SERVICES)" $(SIF_DEV)'
+	bash -c 'source $(SINGULARITY_SETUP) && singularity run --nv --bind $(SC_DATA):/data --env SC_WHERE=$(if $(SC_WHERE),$(SC_WHERE),cluster) --env SC_SERVICES="$(SC_SERVICES)" $(GPU_SINGULARITY) $(SIF_DEV)'
 
 check-env:
 ifeq ($(shell uname -s),Darwin)
