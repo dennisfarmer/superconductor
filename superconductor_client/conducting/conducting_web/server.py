@@ -14,6 +14,9 @@ the camera, MediaPipe and the preview moved into the browser (app.html):
                                 Those asset paths are relative to /web/hands_worker.js, so the
                                 page also works under a prefix (the container gateway: /conduct/)
     GET /api/stats              frames received, fps, age of the last frame, latencies
+    POST /api/half_time         {"enabled": bool}: passed on to the MRT2 server's
+                                POST /tempo/half_time. Off (the server's default): the
+                                conducted tempo is the quarter-note tempo the music plays
 
 Each frame goes through Wenjue's code unchanged: StopGestureDetector (live/stop_gesture.py),
 CycleTempoEstimator (live/cycle_tempo.py), and ServerTempoPlayer (live/server_playback.py), which
@@ -29,6 +32,7 @@ import math
 import sys
 import time
 from pathlib import Path
+from urllib.request import Request, urlopen
 from types import SimpleNamespace
 
 import numpy as np
@@ -126,7 +130,8 @@ class Conductor:
         warmup = None if started is None else max(0.0, self.tempo_window - (t_ns * 1e-9 - started))
         self.step_ms = smooth(self.step_ms, (time.perf_counter() - start) * 1000)
         with player.condition:
-            server = {k: player.status.get(k) for k in ("mode", "speed", "target_bpm", "heard_bpm", "model_bpm")}
+            server = {k: player.status.get(k)
+                      for k in ("mode", "speed", "target_bpm", "heard_bpm", "model_bpm", "half_time")}
             error = player.error
             post_ms, to_server_ms = player.post_ms, player.to_server_ms
         return {"bpm": bpm, "speed": player.speed, "released": bool(reason), "status": status,
@@ -181,6 +186,7 @@ class ConductingServer:
         app.router.add_get("/ws/hands/monitor", self._monitor)
         app.router.add_get("/api/web", self._web_config)
         app.router.add_get("/api/stats", self._stats)
+        app.router.add_post("/api/half_time", self._half_time)
         for sub in ("mediapipe", "models"):
             if (WEB_DIR / sub).is_dir():
                 app.router.add_static(f"/web/{sub}", WEB_DIR / sub)
@@ -208,6 +214,27 @@ class ConductingServer:
         return web.json_response({"frames": self.frames, "fps": round(self.fps, 1), "connections": self.connections,
                                   "last_frame_age_s": None if self.last_frame is None else round(now - self.last_frame, 3),
                                   "post_ms": post_ms, "to_server_ms": to_server_ms})
+
+    async def _half_time(self, request):
+        """the page's half/double-time checkbox -> the MRT2 server's POST /tempo/half_time"""
+        try:
+            enabled = (await request.json())["enabled"]
+            if not isinstance(enabled, bool):
+                raise TypeError
+        except (KeyError, TypeError, ValueError):
+            return web.json_response({"error": 'expected {"enabled": true | false}'}, status=400)
+        url = self.player.server_url + "/tempo/half_time"
+
+        def post():
+            req = Request(url, data=json.dumps({"enabled": enabled}).encode(),
+                          headers={"Content-Type": "application/json"}, method="POST")
+            with urlopen(req, timeout=2) as r:
+                return json.load(r)
+        try:
+            status = await asyncio.get_running_loop().run_in_executor(None, post)
+        except (OSError, ValueError) as e:
+            return web.json_response({"error": f"server: {e}"}, status=502)
+        return web.json_response({"half_time": status.get("half_time")})
 
     def _count_frame(self):
         now = time.monotonic()

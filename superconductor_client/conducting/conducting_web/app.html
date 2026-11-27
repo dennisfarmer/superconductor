@@ -53,6 +53,7 @@
       <option value="960x540" selected>960 × 540</option>
       <option value="1280x720">1280 × 720</option>
     </select>
+    <label class="hint" title="Off: your conducted tempo is the quarter-note tempo the music plays. On: the server may match it at half or double time, whichever needs the least speeding up / slowing down."><input type="checkbox" id="half_time"> Half/double time</label>
     <span class="hint">Conduct a repeating 4/4 pattern. Keys: F release · R resume. Start sound plays the music in this page.</span>
   </div>
   <div id="stage">
@@ -291,6 +292,18 @@ $("sound").onclick = async () => {
     $("sound").disabled = false;
   }
 };
+// half/double time is the MRT2 server's setting (off by default); the checkbox follows the
+// server's status, except right after it was clicked
+let halfTimeClicked = 0;
+$("half_time").onchange = async () => {
+  halfTimeClicked = performance.now();
+  const r = await fetch(new URL("api/half_time", location.href), {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ enabled: $("half_time").checked }) }).catch(() => null);
+  const s = r && r.ok ? await r.json() : null;
+  if (s && typeof s.half_time === "boolean") $("half_time").checked = s.half_time;
+  else $("half_time").checked = !$("half_time").checked;  // not applied: show what the server has
+};
 $("camera").onchange = $("size").onchange = () => { if (stream) openCamera().catch(cameraError); };
 
 // the status line, once a second; numbers smoothed like the camera page's
@@ -309,6 +322,7 @@ setInterval(() => {
   let line2 = '<span class="bad">○ server (no answer yet)</span>';
   if (reply) {
     const s = reply.server || {};
+    if (typeof s.half_time === "boolean" && performance.now() - halfTimeClicked > 3000) $("half_time").checked = s.half_time;
     const srv = reply.error ? `<span class="bad">○ server: ${reply.error}</span>` : '<span class="ok">● server</span>';
     const target = s.target_bpm != null ? `target ${s.target_bpm.toFixed(0)} BPM` : `${s.mode || "?"}`;
     const heard = s.heard_bpm != null ? ` → heard ${s.heard_bpm.toFixed(0)} BPM` : "";
