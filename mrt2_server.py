@@ -217,7 +217,14 @@ def load_model(backend, model):
     """The only backend-specific code."""
     if backend == "jax":
         from magenta_rt import MagentaRT2Jax
-        return MagentaRT2Jax(size=model)
+        import padded_projections
+        # the streaming step is compiled in the constructor: compile it with the
+        # temporal attention projections padded to 2 rows (PADDED_PROJECTIONS.md)
+        with padded_projections.enabled():
+            mrt = MagentaRT2Jax(size=model)
+        if padded_projections.padded:
+            print(f"Padded attention projections: {padded_projections.padded}", flush=True)
+        return mrt
 
     from magenta_rt import MagentaRT2StdMlxfn
     return MagentaRT2StdMlxfn(size=model)

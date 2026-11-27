@@ -13,7 +13,7 @@ cd superconductor_server
 git pull && make server
 ```
 
-`requirements_lighthouse.txt` installs `magenta-rt[jax]==2.0.3` with `jax[cuda12]`. The lh2300 GPU is an L40S. Watch `gen_ms_per_frame` in the `Stats` messages and check that it stays under 40 ms/frame.
+`requirements_lighthouse.txt` installs `magenta-rt[jax]==2.0.3` with `jax[cuda12]`. The lh2300 GPU is an L40S. Watch `gen_ms_per_frame` in the `Stats` messages and check that it stays under 40 ms/frame. mrt2_base runs at about 29 ms/frame there with its attention projections padded to 2 rows (`padded_projections.py`); why, and how that was verified, is in [`PADDED_PROJECTIONS.md`](PADDED_PROJECTIONS.md). On startup the server prints `Padded attention projections: {...}`; if that line is missing, the padding did not apply.
 
 ### Image
 

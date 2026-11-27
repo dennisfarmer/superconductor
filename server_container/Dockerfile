@@ -12,7 +12,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 WORKDIR /opt/superconductor_server
 COPY requirements_lighthouse.txt ./
 RUN pip install --no-cache-dir -r requirements_lighthouse.txt
-COPY mrt2_server.py tempo.py memlog.py ./
+COPY mrt2_server.py tempo.py memlog.py padded_projections.py ./
 COPY pages ./pages
 
 ENV MAGENTA_HOME=/scratch/aimusic_project_root/aimusic_project/shared_data \

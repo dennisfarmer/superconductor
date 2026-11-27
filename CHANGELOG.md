@@ -9,6 +9,18 @@ The release list keeps every version's commits. GHCR keeps those two images and 
 
 ## [Unreleased]
 
+- mrt2_base on JAX (lh2300) is now faster than real time on one L40S: 29.1 ms per 40 ms frame, down from 40.4 ms. The temporal decoder's attention projections are compiled with 2 input rows, so XLA builds GEMM kernels for them instead of strength-reducing them to multiply + reduce (`padded_projections.py`, explained in `PADDED_PROJECTIONS.md`). The audio is not bit-identical to before, since the arithmetic order changes.
+
+Changed files:
+  - padded_projections.py (new): the padding. While the model compiles, it swaps jnp.einsum so that the 3072-wide temporal
+    attention projections run with 2 input rows (row 0 real, row 1 zeros), then restores the original. It's the same code that
+    measured 29.1 ms, with the row count fixed at 2.
+  - mrt2_server.py: load_model builds MagentaRT2Jax inside padded_projections.enabled(). The step is still compiled once at
+    startup. Only the JAX backend with mrt2_base is affected; the laptop's MLX backend is unchanged.
+  - server_container/Dockerfile: copies padded_projections.py into the image.
+  - PADDED_PROJECTIONS.md (new): the Implementation section now describes the actual code.
+  - CHANGELOG.md and README.md: an Unreleased bullet and a short note.
+
 - Half/double-time tempo matching is now a toggle, off by default: a target bpm (or the conductor's tempo) is the quarter-note tempo to play. `POST /tempo/half_time {"enabled": true}` (or the checkbox on `/tempo`) turns the old behaviour back on; `GET /tempo/status` reports `half_time`.
 - Playback (`/stream/playback`) and input (`/stream/input`) are separate websockets. One player on playback; the client steers generation on input.
 - The release image is `server_container/Dockerfile`. macOS setup uses `environment_macbook.yml`; lh2300 uses `requirements_lighthouse.txt`. Checkpoints stay on scratch (`MAGENTA_HOME`).
