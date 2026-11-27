@@ -12,7 +12,7 @@ your program ──HTTP POST /pattern──▶ superconductor_client (client_mid
                                      mrt2_server.py ──▶ audio back to superconductor_client
 ```
 
-Start `make server` and `make client` (or `client-remote`) in `superconductor_client`.
+Start `make server` and `make client` (with `make tunnel_server` for a server on the cluster) in `superconductor_client`.
 client_midi listens on `http://localhost:9105` once the client is running. The port is
 `midi_port` in `client/collab.toml`, and `0` turns it off.
 

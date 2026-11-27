@@ -10,7 +10,7 @@ The camera page (Start sound), `make audio` (`audio_receiver.py`), and the playb
 The client process uses the other socket, `GET /stream/input`, for recipe, controls, pattern, and pause:
 
 - Local: `ws://localhost:9000/stream/input` (`make client`)
-- SSH tunnel: `ws://localhost:9000/stream/input` (`make client-remote`)
+- SSH tunnel: `ws://localhost:9000/stream/input` (`make tunnel_server`, then `make client`)
 
 Generation waits until a player is attached, that player has granted a lead, and a recipe has been set. The lead is that many blocks. A new recipe, controls, or pattern applies on the next block. Blocks already sent still play.
 

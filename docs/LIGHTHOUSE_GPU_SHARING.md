@@ -30,7 +30,7 @@ Outside the container, the describe server expects Ollama to be running already.
 CUDA_VISIBLE_DEVICES=1 ollama serve
 ```
 
-Other rules that accept `GPU=x`: `describe`, `midi`, `atlas`, `conduct`, `conduct-remote`, `client-local`, `client-remote`, `vision`, `client-singularity-dev`.
+Other rules that accept `GPU=x`: `describe`, `midi`, `atlas`, `conduct`, `vision`, `client-singularity-dev`.
 
 ## Why both sides need it
 

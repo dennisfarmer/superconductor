@@ -4,20 +4,17 @@ Connects to the server's GET /stream/playback and plays every block it receives.
 Sends Credits once, then ReceivedChunk after each block it finishes, which is
 what lets the server generate the next one. One playback connection at a time.
 
-The playback address comes from superconductor_client/addresses.toml, the same
-question `make client` asks. `--where NAME` skips it.
+The playback address is the local entry in superconductor_client/addresses.toml
+(localhost:9000): the server on this computer, or the SSH tunnel to the cluster
+(make tunnel_server). Both use port 9000. `--url` gives another address.
 
-    python audio_receiver.py                       # ask
-    python audio_receiver.py --where local         # this computer, port 9000
-    python audio_receiver.py --where remote        # SSH tunnel, port 9000
+    python audio_receiver.py
 
     python audio_receiver.py --list-devices
     make audio
 """
 import asyncio
 import json
-import socket
-import sys
 from collections import deque
 
 import click
@@ -91,31 +88,23 @@ async def play(url, credits, device):
 
 
 @click.command()
-@click.option("--where", default=None, metavar="NAME",
-              help="Which music server, a name in addresses.toml. Omit to be asked.")
 @click.option("--url", default=None,
-              help="Playback websocket, instead of --where.")
+              help="Playback websocket. Default: the local entry in addresses.toml.")
 @click.option("--credits", default=3, show_default=True,
               help="Blocks the server stays ahead of this player.")
 @click.option("--device", default=None, help="Output device (name or index; see --list-devices).")
 @click.option("--list-devices", is_flag=True, help="List output devices and exit.")
-def main(where, url, credits, device, list_devices):
+def main(url, credits, device, list_devices):
     if list_devices:
         import sounddevice as sd
 
         devices = sd.query_devices()
         print(sd.DeviceList(d for d in devices if d["max_output_channels"] > 0))
         return
-    if url and where:
-        raise SystemExit("pass --where or --url, not both")
     if not url:
-        from superconductor_client.addresses import AddressError, choose_place, load_place
-        if not where:
-            where = choose_place(socket.gethostname(), sys.stdin.isatty(), input)
-            if where is None:
-                raise SystemExit(2)
+        from superconductor_client.addresses import AddressError, load_place
         try:
-            url = load_place(where).browser.playback
+            url = load_place("local").browser.playback
         except AddressError as exc:
             raise SystemExit(str(exc)) from exc
     if device is not None and device.isdigit():

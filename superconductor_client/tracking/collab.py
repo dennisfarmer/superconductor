@@ -9,7 +9,7 @@ WebGPU it sends plain frames and YOLOE + BoT-SORT run here (compatibility mode).
 Recognition (DINOv2), identities and the music mapping always run here. What to
 draw over the video goes back to the page as JSON (`overlay`, see
 CAMERA_PROTOCOL.md). Magenta RealTime 2 runs in a separate server process, locally
-(`make server`) or on the cluster through the SSH tunnel (`--where remote`); see
+(`make server`) or on the cluster through the SSH tunnel (`make tunnel_server`); see
 superconductor_client/client.py and superconductor_server/mrt2_server.py. This
 process sends inputs on `/stream/input`. The page, the playback plugin, or
 sc-audio (`audio_receiver.py`) play `/stream/playback`.

@@ -180,7 +180,7 @@ This is a minimal example of an audio reciever that is seperate from the web bro
 
 Note that as of now only one process can connect to and read from the server playback socket at one time, since it sends clock messages to confirm that audio blocks were recieved to obtain the subsequent blocks.
 
-`make audio` asks where the music server is, the same question as `make client`. `make audio-local` and `make audio-remote` skip it (`--where local` and `--where remote`).
+`make audio` plays from localhost:9000, the same address `make client` uses: the server on this computer, or the SSH tunnel to the cluster (`make tunnel_server`).
 
 ```bash
 python audio_receiver.py --list-devices

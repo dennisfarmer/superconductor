@@ -11,16 +11,17 @@
 #   make server       MRT2 server on the laptop (mrt2_small, ../superconductor_server/Makefile); keep it running, then:
 #   make client       the client, plus tracking, conducting, and midi.
 #                     Describe is separate: make describe, or make client DESCRIBE=1.
-#                     Asks where the music server is, unless you pass
-#                     --where NAME (make client ARGS="--where local").
+#                     The music server is localhost:9000: make server on this computer,
+#                     or the SSH tunnel (-L 9000:<node>:9000) to the cluster. Forward only
+#                     9000; the client serves 9100-9106 itself and stops if they are taken.
 #                     Open the camera page http://localhost:9100/ in Chrome
-#   make client-local    same, without the question: server on this computer (port 9000)
-#   make client-remote   same, without the question: server through the SSH tunnel (port 9000)
 #   make client ARGS="--mode calibration"   extra tracking options (--detection container: no browser detection)
-#   make audio        sc-audio. Asks where the music server is, same question as make client.
-#   make audio-local  same, without the question: --where local
-#   make audio-remote same, without the question: --where remote
-#   make audio-cluster  alias for make audio-remote
+#   make audio        sc-audio, playing from localhost:9000
+#   make tunnel_server   SSH tunnel for the client on this laptop, server on Lighthouse:
+#                        forwards only 9000. UNIQNAME=dennisfj NODE=lh2300 (defaults: $$USER, lh2300)
+#   make tunnel_lh       SSH tunnel for client and server both on Lighthouse: forwards
+#                        9000 and the client's pages, 9100-9106. Do not run make client on
+#                        the laptop while it is open; the client there needs those ports.
 #   make web-deps     onnxruntime-web for the page's detector (var/web/ort)
 #   make web-model    export the page's detector (YOLOE, [tracking] classes) to var/web/models
 #   make server MODEL=mrt2_base   other server options (MODEL, PORT, ARGS, ...) are
@@ -37,7 +38,6 @@
 #                     describe, conducting and midi live in this checkout.
 #   make conduct      conducting page (superconductor_client/conducting/): browser
 #                     hand tracking sets the MRT2 server's tempo, page on http://localhost:9102;
-#                     make conduct-remote: to the server through the Lighthouse tunnel (:9000)
 #   make playback     SuperConductor Playback VST3 Plugin app (../superconductor_playback/Makefile;
 #                     builds it if needed): plays the local server
 #                     (ws://localhost:9000/stream/playback) on this machine's speakers.
@@ -115,6 +115,11 @@ SIF_DEV ?= superconductor_client-dev.sif
 # Which entry in superconductor_client/addresses.toml. Empty means cluster
 # for client-singularity.
 SC_WHERE ?=
+# SSH tunnels to Lighthouse (make tunnel_server, make tunnel_lh)
+UNIQNAME ?= $(USER)
+NODE ?= lh2300
+LOGIN_HOST ?= lighthouse.arc-ts.umich.edu
+CLIENT_PORTS := 9100 9101 9102 9103 9104 9105 9106
 OLLAMA_URL ?=
 # Docker Desktop on a Mac has no GPU to give the container. Used by client-docker, below.
 # GPUS ?= $(if $(filter Darwin,$(shell uname -s)),,--gpus all)
@@ -122,7 +127,7 @@ SC_DATA ?= /scratch/aimusic_project_root/aimusic_project/shared_data/sc_data_$(U
 # Loads Singularity, sets the cache and ghcr.io login, then returns.
 SINGULARITY_SETUP := /scratch/aimusic_project_root/aimusic_project/shared_data/.singularity/singularity-setup.sh
 
-.PHONY: setup setup-stamp ensure-setup worktrees server server-singularity describe midi atlas conduct conduct-remote playback touchdesigner client client-local client-remote vision test check-env audio audio-local audio-remote audio-cluster web-deps web-model \
+.PHONY: setup setup-stamp ensure-setup worktrees server server-singularity describe midi atlas conduct playback touchdesigner client tunnel_server tunnel_lh vision test check-env audio web-deps web-model \
 	image image-push sif sif-dev client-singularity client-singularity-dev
 
 # macOS: sc_env from environment.yml, created if it is missing.
@@ -224,9 +229,6 @@ atlas:
 conduct:
 	$(GPU_ENV) $(MAKE) -C $(CONDUCT_DIR) conduct ENV_NAME=$(ENV_NAME)
 
-conduct-remote:
-	$(GPU_ENV) $(MAKE) -C $(CONDUCT_DIR) conduct-remote ENV_NAME=$(ENV_NAME)
-
 playback:
 	$(MAKE) -C $(PLAYBACK_DIR) playback
 
@@ -237,13 +239,11 @@ client: ensure-setup web-deps
 	$(MAKE) -C $(CONDUCT_DIR) web-deps
 	$(GPU_ENV) $(IN_ENV) python -m superconductor_client $(if $(DESCRIBE),--describe,) $(ARGS)
 
-client-local: ensure-setup web-deps
-	$(MAKE) -C $(CONDUCT_DIR) web-deps
-	$(GPU_ENV) $(IN_ENV) python -m superconductor_client --where local $(if $(DESCRIBE),--describe,) $(ARGS)
+tunnel_server:
+	ssh -N -L 9000:$(NODE):9000 $(UNIQNAME)@$(LOGIN_HOST)
 
-client-remote: ensure-setup web-deps
-	$(MAKE) -C $(CONDUCT_DIR) web-deps
-	$(GPU_ENV) $(IN_ENV) python -m superconductor_client --where remote $(if $(DESCRIBE),--describe,) $(ARGS)
+tunnel_lh:
+	ssh -N $(foreach p,9000 $(CLIENT_PORTS),-L $(p):$(NODE):$(p)) $(UNIQNAME)@$(LOGIN_HOST)
 
 vision: check-env web-deps
 	$(GPU_ENV) $(IN_ENV) python -m superconductor_client.tracking.collab --no-music $(ARGS)
@@ -251,11 +251,6 @@ vision: check-env web-deps
 audio: check-env
 	$(IN_ENV) python audio_receiver.py $(ARGS)
 
-audio-local: check-env
-	$(IN_ENV) python audio_receiver.py --where local $(ARGS)
-
-audio-remote audio-cluster: check-env
-	$(IN_ENV) python audio_receiver.py --where remote $(ARGS)
 
 web-deps:
 	@superconductor_client/tracking/fetch_ort.sh

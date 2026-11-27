@@ -10,7 +10,9 @@ The release list keeps every version's commits. GHCR keeps those two images and 
 ## [Unreleased]
 
 - Playback and input are two websockets. The client container connects to the server on `/stream/input`.
-- Where the music server is lives in `superconductor_client/addresses.toml`: this computer, the SSH tunnel, the cluster, and Docker. `make client` asks which, or take `--where`. Playback and TouchDesigner use the same names.
+- Where the music server is lives in `superconductor_client/addresses.toml`: this computer, the SSH tunnel, the cluster, and Docker. `make client` and `make audio` no longer ask and take no `--where`: they use `local` (localhost:9000), which is also where the SSH tunnel puts the cluster server. The `remote` entry and `make client-local`, `client-remote`, `audio-local`, `audio-remote`, `audio-cluster` and `conduct-remote` are gone (they were all localhost:9000). The container still picks `cluster`, `docker` or `docker-local` with `SC_WHERE`.
+- `make tunnel_server` opens the SSH tunnel for a client on the laptop (port 9000 only). `make tunnel_lh` opens it for client and server both on Lighthouse (9000 and 9100-9106). Both take `UNIQNAME=` and `NODE=` (default lh2300).
+- `make client` stops before starting anything when its own ports (9100, 9101, 9102, 9105, and 9106 with describe) are taken, and names the process. For an SSH tunnel that forwards them, it prints the `kill` command and the tunnel with only 9000 forwarded. A reset connection to client_midi no longer crashes tracking.
 - Describe stays off unless `make describe` or `DESCRIBE=1`. On the container gateway the conducting page is `/conduct/`.
 - Atlas can stop sending harmony or drums, reset that lane once, and leave it for another program. That Atlas commit is the one baked into the client image.
 - `make sif` pulls the latest release image. `make sif-dev` pulls the dev image pushed from a laptop with `make image-push`.

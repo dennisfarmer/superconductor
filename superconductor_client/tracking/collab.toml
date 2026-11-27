@@ -8,8 +8,8 @@ name = "C920"                 # Logitech HD Pro Webcam C920; substring of the ma
 resolution = [1280, 720]
 
 [music]
-# Which block of superconductor_client/addresses.toml. make client uses local;
-# make client-remote passes --where remote. The addresses themselves are not here.
+# Which block of superconductor_client/addresses.toml. make client uses local
+# (localhost:9000, which is also the SSH tunnel, make tunnel_server). The addresses themselves are not here.
 where = "local"
 base_prompt = "ambient electronic"
 base_weight = 0.3             # style weight of the base prompt; the Other tab can leave it out

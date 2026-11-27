@@ -88,7 +88,7 @@ git clone -b client --single-branch https://github.com/dennisfarmer/superconduct
 
 After a new release is published: `make sif` in the server checkout and `make sif` in this checkout, then start them again. For a laptop dev image, `make sif-dev` and `make client-singularity-dev` (and `make server-singularity-dev` in the server checkout).
 
-To play the music on this machine's speakers, from a checkout with the conda env: `make audio` asks where the server is, the same question as `make client`. `make audio-local` and `make audio-remote` skip it.
+To play the music on this machine's speakers, from a checkout with the conda env: `make audio` plays from localhost:9000, the same address as `make client`.
 
 ## Settings
 

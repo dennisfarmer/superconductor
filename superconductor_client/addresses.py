@@ -6,7 +6,6 @@ a websocket into an http address.
 """
 import argparse
 import os
-import re
 import shlex
 import sys
 import tomllib
@@ -121,60 +120,6 @@ def _check_http(url, label):
     parsed = urlparse(url)
     if parsed.scheme not in ("http", "https") or not parsed.hostname or parsed.path not in ("", "/") or parsed.query or parsed.fragment:
         raise AddressError(f"{label} must be an http address with no path, got {url}")
-
-
-def describe_machine(hostname):
-    """(kind, choices) for where this client process is running.
-
-    A Lighthouse compute node is named lh and digits (lh2300). Anything else is
-    the laptop. Each choice is (place name, sentence shown in the prompt).
-
-    Not offered: the server on the laptop while this client is on a compute
-    node, a client on a third machine, and the container (make client-singularity
-    already picks cluster).
-    """
-    short = hostname.split(".")[0]
-    if re.fullmatch(r"lh\d+", short):
-        return "cluster node", (("local", "on this node (port 9000)"),)
-    return "laptop", (
-        ("local", "on this computer (port 9000)"),
-        ("remote", "on the cluster, through the SSH tunnel (port 9000)"),
-    )
-
-
-def choose_place(hostname, isatty, read_line):
-    """Ask where the music server is. None when there is no answer.
-
-    The menu is printed either way. One choice is taken without asking. Enter
-    takes the first choice (on a laptop, the server on this computer).
-    `read_line` is input() in normal use. `--where NAME` skips this.
-    """
-    short = hostname.split(".")[0]
-    kind, choices = describe_machine(hostname)
-    print(f"Running on {short} ({kind}).", flush=True)
-    print("Where is the music server?", flush=True)
-    for number, (_, text) in enumerate(choices, 1):
-        print(f"  {number}  {text}", flush=True)
-    if len(choices) == 1:
-        name = choices[0][0]
-        print(f"Using {name}.", flush=True)
-        return name
-    if not isatty:
-        print("Pass --where NAME.", file=sys.stderr)
-        return None
-    while True:
-        try:
-            answer = read_line("Choice [1]: ").strip()
-        except EOFError:
-            print(file=sys.stderr)
-            return None
-        if answer == "":
-            answer = "1"
-        if answer.isdigit() and 1 <= int(answer) <= len(choices):
-            name = choices[int(answer) - 1][0]
-            print(f"Using {name}.", flush=True)
-            return name
-        print(f"Enter a number from 1 to {len(choices)}, or press enter for 1.", flush=True)
 
 
 def _shell(place):

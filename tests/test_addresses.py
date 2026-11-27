@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from superconductor_client.addresses import AddressError, choose_place, describe_machine, load_place
+from superconductor_client.addresses import AddressError, load_place
 
 ROOT = Path(__file__).resolve().parents[1] / "superconductor_client" / "addresses.toml"
 
@@ -15,10 +15,6 @@ class AddressesTest(unittest.TestCase):
         self.assertEqual(local.direct.input, "ws://localhost:9000/stream/input")
         self.assertEqual(local.browser.playback, "ws://localhost:9000/stream/playback")
         self.assertEqual(local.direct.http, "http://localhost:9000")
-
-        remote = load_place("remote", ROOT)
-        self.assertEqual(remote.browser.playback, "ws://localhost:9000/stream/playback")
-        self.assertEqual(remote.direct.http, "http://localhost:9000")
 
         cluster = load_place("cluster", ROOT)
         self.assertEqual(cluster.direct.input, "ws://localhost:9000/stream/input")
@@ -42,25 +38,6 @@ class AddressesTest(unittest.TestCase):
             load_place("third-machine", ROOT)
         self.assertIn("cluster", str(caught.exception))
         self.assertIn("local", str(caught.exception))
-
-    def test_the_prompt_follows_the_machine(self):
-        kind, choices = describe_machine("Denniss-MacBook-Pro.local")
-        self.assertEqual(kind, "laptop")
-        self.assertEqual([name for name, _ in choices], ["local", "remote"])
-
-        kind, choices = describe_machine("lh2300.arc-ts.umich.edu")
-        self.assertEqual(kind, "cluster node")
-        self.assertEqual([name for name, _ in choices], ["local"])
-
-        answers = iter(["nope", "2"])
-        picked = choose_place("mac.local", True, lambda _prompt: next(answers))
-        self.assertEqual(picked, "remote")
-        self.assertEqual(choose_place("mac.local", True, lambda _prompt: ""), "local")
-
-        def fail(_prompt):
-            raise AssertionError("a single option should not ask")
-
-        self.assertEqual(choose_place("lh2300", False, fail), "local")
 
     def test_a_bad_address_is_refused(self):
         text = """

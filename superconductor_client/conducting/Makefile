@@ -3,8 +3,8 @@
 #
 #   make conduct          conducting page on http://localhost:9102, sending the tempo to the
 #                         MRT2 server on this machine (http://localhost:9000, make server)
-#   make conduct-remote   the same, to the server on Lighthouse through the SSH tunnel
-#                         (http://localhost:9000; use with the client's make client-remote)
+#                         The SSH tunnel to Lighthouse (the client's make tunnel_server)
+#                         also puts the server there, so the same command works.
 #   make conduct PORT=8481 SERVER=http://localhost:9000 ARGS="--tempo-window 3"
 #   make web-deps         MediaPipe and the hand model for the page, into var/web
 #   make test             unit tests in tests/
@@ -21,13 +21,10 @@ PORT ?= 9102
 SERVER ?= http://localhost:9000
 ARGS ?=
 
-.PHONY: conduct conduct-remote web-deps test check-env
+.PHONY: conduct web-deps test check-env
 
 conduct: check-env web-deps
 	$(IN_ENV) python conducting_web/server.py --port $(PORT) --server-url $(SERVER) $(ARGS)
-
-conduct-remote: SERVER = http://localhost:9000
-conduct-remote: conduct
 
 web-deps:
 	@scripts/fetch_mediapipe.sh var/web

@@ -113,7 +113,7 @@ This is one binary WS message per frame on `/ws/camera`:
     - `draw()`, `draw_hud()`, `_dashed_rect`
     - the `--web`, `--camera` and `--iphone` options
   - `superconductor_client/client.py` no longer opens a sound device itself. All playback goes through `/audio` sinks: the browser, or `sc-audio` (section 5).
-  - Makefile targets (`client`, `client-remote`, `vision`) all start web mode.
+  - Makefile targets (`client`, `vision`) all start web mode.
 
 ### 3b. Visualization: the overlay message (client → browser)
 After each frame it handles, the process sends one JSON text message on `/ws/camera`. The data is what `draw()`/`draw_hud()` draw today, as data. Label text and colors are computed in Python, so the page only draws.

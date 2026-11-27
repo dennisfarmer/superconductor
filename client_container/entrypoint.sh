@@ -24,7 +24,7 @@ set -Eeuo pipefail
 
 if [ -n "${SC_SERVER_URL:-}" ]; then
     echo "SC_SERVER_URL is no longer used. Set SC_WHERE to a name in addresses.toml" \
-         "(local, remote, cluster, docker, docker-local)." >&2
+         "(local, cluster, docker, docker-local)." >&2
     exit 1
 fi
 SC_WHERE=${SC_WHERE:-cluster}

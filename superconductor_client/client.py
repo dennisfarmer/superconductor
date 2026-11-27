@@ -36,11 +36,11 @@ DRUMS input, while this client keeps providing the prompts:
 """
 import argparse
 import asyncio
+import http.client
 import json
 import logging
 import multiprocessing as mp
 import queue
-import urllib.error
 import urllib.request
 
 logger = logging.getLogger(__name__)
@@ -423,7 +423,9 @@ class HttpMagentaClient:
         try:
             with urllib.request.urlopen(self.base + path, timeout=2) as resp:
                 return json.loads(resp.read().decode())
-        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError):
+        except (OSError, http.client.HTTPException, json.JSONDecodeError):
+            # OSError covers URLError, timeouts and a reset connection (for example an
+            # SSH tunnel on this port with nothing at the far end).
             return None
 
     def _post(self, path, payload):
@@ -432,7 +434,7 @@ class HttpMagentaClient:
             headers={"Content-Type": "application/json"})
         try:
             urllib.request.urlopen(req, timeout=2).read()
-        except (urllib.error.URLError, TimeoutError):
+        except (OSError, http.client.HTTPException):
             self.connected = False
 
 

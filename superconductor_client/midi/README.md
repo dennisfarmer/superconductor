@@ -8,7 +8,7 @@ midi_player.py ──POST /pattern──▶ superconductor_client (client_midi, 
 
 ### Startup
 
-1. In `superconductor_client`: `make server` and `make client` (or `client-remote`). client_midi listens on port 9105 (`midi_port` in `collab.toml`).
+1. In `superconductor_client`: `make server` and `make client` (with `make tunnel_server` for a server on the cluster). client_midi listens on port 9105 (`midi_port` in `collab.toml`).
 2. Here: `make player`, then open http://localhost:9101.
 
 Needs `aiohttp` and `mido` (`pip install mido` in sc_env).

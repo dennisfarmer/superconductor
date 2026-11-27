@@ -18,7 +18,7 @@ preview drew (hands, fingertip trail, status lines). Its status line shows each 
 ```bash
 make server
 make client
-make conduct           # make conduct-remote uses the port 9000 tunnel
+make conduct           # also works through the port 9000 tunnel (make tunnel_server)
 ```
 
 Where to open Tracking and Conducting is the table in `superconductor_client/README.md`. The container serves the same Conducting process. The browser will only share the camera on `localhost`.
