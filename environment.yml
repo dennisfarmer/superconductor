@@ -62,11 +62,23 @@ dependencies:
       - sounddevice==0.5.5
       - sympy==1.14.0
       - threadpoolctl==3.6.0
-      - torch
-      - torchvision
       - typing-extensions==4.15.0
-      - ultralytics==8.4.162 # YOLO + BoT-SORT (AGPL-3.0)
       - websockets
+      # `make setup` also installs the lines between begin and end into an sc_env that
+      # already exists (e.g. created by the server's setup). Keep the versions equal to
+      # client_container/requirements.txt.
+      # tracking pins: begin
+      - torch==2.14.1 # 2.16.0 has no torch.jit.load, which YOLOE's text encoder needs
+      - torchvision==0.29.1
+      - ultralytics==8.4.162 # YOLO + BoT-SORT (AGPL-3.0)
+      # YOLOE's text encoder and the ONNX export; ultralytics auto-installs them mid-run otherwise
+      - clip @ https://github.com/ultralytics/CLIP/archive/a13192f8cb767260d7dfd98c843b0716593169e7.zip
+      - ftfy==6.3.1
+      - regex==2026.9.10
+      - onnx==1.23.2
+      - onnxslim==0.1.98
+      - onnxruntime==1.32.0
+      # tracking pins: end
       # --- magenta-rt 2 (MRT2, MLX backend) dependencies ---
       # magenta-rt itself + recurrentgemma are installed with --no-deps by
       # setup_env.sh: recurrentgemma pins absl-py<2 (only uses
