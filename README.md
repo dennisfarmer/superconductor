@@ -24,7 +24,7 @@ Three effects so far, each with a picture and its sliders in [docs/pages.md](doc
 | Right-click a circle | Remove it, or change what it **acts as** (food, predator, push, pull ...) |
 | Right-click elsewhere, Control-click, or `m` | Menu: everything, with its shortcut key |
 | `1` `2` `3` | Choose the effect |
-| `h` / `r` | Hide the text / the circles (they still work) |
+| `t` / `r` | Hide the text / the circles (they still work) |
 | `p` / `d` | Sliders / two objects that move by themselves |
 | `c` | Match the camera to the screen (below) |
 | `f` / backspace | Full screen / remove all circles |

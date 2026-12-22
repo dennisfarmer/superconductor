@@ -85,7 +85,7 @@ const backgroundMenu = (): Item[] => [
   { heading: 'effect' },
   ...EFFECTS.map((e, i) => ({ label: e.name, keys: String(i + 1), checked: e === effect, run: () => use(e.name) })),
   { heading: 'show' },
-  { label: 'debug text', keys: 'H', checked: shown.text, run: () => show('text', !shown.text) },
+  { label: 'debug text', keys: 'T', checked: shown.text, run: () => show('text', !shown.text) },
   { label: 'circles', keys: 'R', checked: shown.circles, run: () => show('circles', !shown.circles) },
   { label: 'sliders', keys: 'P', checked: !panel.hidden, run: () => { panel.hidden = !panel.hidden; } },
   { label: 'demo objects', keys: 'D', checked: demo, run: () => setDemo(!demo) },
@@ -107,7 +107,7 @@ addEventListener('keydown', e => {
   if (e.key === 'Escape') closeMenu();
   else if (e.key === 'm') { if (!closeMenu()) openMenu(innerWidth / 2 - 130, innerHeight / 4, backgroundMenu()); }
   else if (e.key === 'p') panel.hidden = !panel.hidden;
-  else if (e.key === 'h') show('text', !shown.text);
+  else if (e.key === 't') show('text', !shown.text);
   else if (e.key === 'r') show('circles', !shown.circles);
   else if (e.key === 'd') setDemo(!demo);
   else if (e.key === 'f') fullScreen();
@@ -148,7 +148,7 @@ GPU ${engine.gpuMs ? engine.gpuMs.toFixed(1) : '?'} ms (aim ${TARGET_MS}, limit 
 ${music.name}  tracking ${tracking.connected ? `${tracking.rate.toFixed(0)}/s, ${tracking.raw.length} objects` : 'not connected'}${demo ? '  demo objects' : ''}
 
 click         add a circle        r  circles on/off
-drag          move it             h  this text on/off
+drag          move it             t  this text on/off
 scroll        resize it           p  sliders
 right-click   remove it, or       d  demo objects
               change its role     c  match camera to screen
