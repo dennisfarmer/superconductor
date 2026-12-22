@@ -3,7 +3,7 @@
 export const WORLD = { w: 3840, h: 2160 };
 
 export const WORLD_WGSL = /* wgsl */ `
-struct Object { pos: vec2f, vel: vec2f, radius: f32, presence: f32, pad: vec2f, color: vec4f }
+struct Object { pos: vec2f, vel: vec2f, radius: f32, presence: f32, role: u32, pad: f32, color: vec4f }
 struct World {
   size: vec2f, dt: f32, time: f32,
   level: f32, bass: f32, treble: f32, hit: f32,

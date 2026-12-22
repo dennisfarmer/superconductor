@@ -9,7 +9,8 @@ fn flow(p: vec2f, t: f32) -> vec2f {
               -cos(a.x) * cos(a.y + sin(a.x)) - .5 * cos(b.y + .6) - .2 * cos(c.x + b.y));
 }
 
-// tracked objects as solid, moving things: they push particles out, drag them along, and stir
+// objects as solid, moving things. role 0 pushes particles out, 1 pulls them in, 2 stirs them round;
+// all drag them along
 fn objectForce(p: vec2f, v: vec2f, push: f32, carry: f32, swirl: f32) -> vec2f {
   var f = vec2f(0.);
   for (var k = 0u; k < W.objectCount; k++) {
@@ -20,7 +21,11 @@ fn objectForce(p: vec2f, v: vec2f, push: f32, carry: f32, swirl: f32) -> vec2f {
     let edge = r / max(o.radius, 1.);
     let touch = 1. - smoothstep(.8, 1.25, edge);
     let near = exp(-max(edge - 1., 0.) * 1.6);
-    f += o.presence * (n * push * touch + (o.vel - v) * carry * (touch + .35 * near) + vec2f(-n.y, n.x) * swirl * near);
+    let round = vec2f(-n.y, n.x) * swirl;
+    var own = n * push * touch + round * near;
+    if (o.role == 1u) { own = n * push * (.8 * touch - .35 * exp(-max(edge - 1., 0.) * .5)) + round * near; }
+    if (o.role == 2u) { own = n * push * (touch - .25 * near) + round * 8. * near; }
+    f += o.presence * (own + (o.vel - v) * carry * (touch + .35 * near));
   }
   return f;
 }

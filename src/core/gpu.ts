@@ -1,0 +1,70 @@
+/** Small WebGPU helpers shared by the engine and the two kinds of effect. */
+import type { Effect } from './effect.ts';
+import { FORCES_WGSL } from './forces.wgsl.ts';
+import { WORLD_WGSL } from './world.wgsl.ts';
+
+export const LIGHT: GPUTextureFormat = 'rg11b10ufloat';
+
+export const FULLSCREEN = /* wgsl */ `
+@vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
+  return vec4f(f32(i & 1u) * 4. - 1., f32(i >> 1u) * 4. - 1., 0., 1.);
+}`;
+
+/** What each kind of effect gives the engine. */
+export interface Simulation {
+  /** Textures the picture can end up in, for the glow and the final pass to read. */
+  readonly outputs: GPUTexture[];
+  resize(width: number, height: number): void;
+  /** Particles to run, of the full count. Scenes ignore it. */
+  setQuality(quality: number): void;
+  readonly gridW: number;
+  readonly gridH: number;
+  readonly particleCount: number;
+  compute(pass: GPUComputePassEncoder, steps: number): void;
+  /** Runs before `compute`, for buffers that start each frame empty. */
+  clear(encoder: GPUCommandEncoder): void;
+  /** Draws the frame and returns which of `outputs` holds it. */
+  draw(encoder: GPUCommandEncoder): number;
+  destroy(): void;
+}
+
+export type Shared = { device: GPUDevice; world: GPUBuffer; params: GPUBuffer };
+
+export function shader(device: GPUDevice, label: string, code: string) {
+  return device.createShaderModule({ label, code });
+}
+
+/** The start of every effect shader: the world, the sliders and the forces. */
+export function prelude(effect: Effect) {
+  const names = Object.keys(effect.params);
+  return `${WORLD_WGSL}
+struct Params { ${(names.length ? names : ['unused']).map(n => `${n}: f32`).join(', ')} }
+@group(0) @binding(0) var<uniform> W: World;
+@group(0) @binding(1) var<uniform> P: Params;
+${FORCES_WGSL}`;
+}
+
+/** A layout with the world and sliders, then storage buffers. Written out, because an automatic
+ *  layout drops whatever a shader happens not to use. */
+export function effectLayout(device: GPUDevice, visibility: number, storage: ('read-only-storage' | 'storage')[]) {
+  const group = device.createBindGroupLayout({
+    entries: (['uniform', 'uniform', ...storage] as GPUBufferBindingType[]).map((type, binding) => ({ binding, visibility, buffer: { type } })),
+  });
+  return { group, pipeline: device.createPipelineLayout({ bindGroupLayouts: [group] }) };
+}
+
+export function bind(device: GPUDevice, layout: GPUBindGroupLayout, ...parts: (GPUBuffer | GPUTexture | GPUSampler)[]) {
+  return device.createBindGroup({
+    layout,
+    entries: parts.map((p, binding) => ({ binding, resource: p instanceof GPUBuffer ? { buffer: p } : p instanceof GPUTexture ? p.createView() : p })),
+  });
+}
+
+export function lightTexture(device: GPUDevice, w: number, h: number) {
+  return device.createTexture({ size: [Math.max(1, w), Math.max(1, h)], format: LIGHT, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
+}
+
+export function fullscreenPass(encoder: GPUCommandEncoder, target: GPUTextureView, pipe: GPURenderPipeline, group: GPUBindGroup, timestampWrites?: GPURenderPassTimestampWrites) {
+  const pass = encoder.beginRenderPass({ colorAttachments: [{ view: target, loadOp: 'clear', storeOp: 'store' }], timestampWrites });
+  pass.setPipeline(pipe); pass.setBindGroup(0, group); pass.draw(3); pass.end();
+}

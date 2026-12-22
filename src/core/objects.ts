@@ -7,7 +7,7 @@ import type { Mapping, Point } from './mapping.ts';
 
 export const MAX_OBJECTS = 16;
 
-export type Sighting = Point & { key: string; radius: number; color: [number, number, number]; seen: boolean };
+export type Sighting = Point & { key: string; radius: number; color: [number, number, number]; seen: boolean; role?: number };
 
 export type TrackedObject = {
   key: string;
@@ -16,6 +16,7 @@ export type TrackedObject = {
   radius: number;             // fraction of the screen width
   presence: number;           // 0-1, eases in and out so nothing pops
   color: [number, number, number];
+  role: number;               // place in the effect's `roles`
   target: number;
   age: number;                // seconds since the last update
 };
@@ -34,7 +35,7 @@ export class Objects {
       here.add(key);
       const o = this.all.get(key);
       if (!o || o.presence < 0.02) {
-        this.all.set(key, { key, x: s.x, y: s.y, vx: 0, vy: 0, radius: s.radius, presence: o?.presence ?? 0, color: s.color, target: 1, age: 0 });
+        this.all.set(key, { key, x: s.x, y: s.y, vx: 0, vy: 0, radius: s.radius, presence: o?.presence ?? 0, color: s.color, role: s.role ?? 0, target: 1, age: 0 });
         continue;
       }
       if (s.seen) {
@@ -48,6 +49,7 @@ export class Objects {
       }
       o.radius += 0.3 * (s.radius - o.radius);
       o.color = s.color;
+      o.role = s.role ?? 0;
       o.target = s.seen ? 1 : 0.5;
     }
     for (const o of this.all.values()) if (o.key.startsWith(`${source}:`) && !here.has(o.key)) o.target = 0;

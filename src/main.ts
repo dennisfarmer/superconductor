@@ -1,18 +1,22 @@
-/** Address options: ?tracking=ws://host:port/path, ?demo (moving stand-in objects), ?clean (no text). */
+/** Address options: ?effect=name, ?tracking=ws://host:port/path, ?demo (moving stand-in objects), ?clean (no text). */
 import { LIMIT_MS, nextCount, TARGET_MS } from './core/budget.ts';
 import { Engine } from './core/engine.ts';
 import { IDENTITY, solve } from './core/mapping.ts';
 import type { Mapping, Point } from './core/mapping.ts';
 import { Objects, Tracking } from './core/objects.ts';
 import type { Sighting } from './core/objects.ts';
+import { closeMenu } from './core/menu.ts';
+import type { Item } from './core/menu.ts';
 import { TestPoints } from './core/points.ts';
 import { FakeMusic } from './core/signals.ts';
-import { momentum } from './effects/momentum.ts';
+import { EFFECTS } from './effects/index.ts';
 
 const options = new URLSearchParams(location.search);
 const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = el<HTMLCanvasElement>('view'), hud = el('hud'), panel = el('panel'), guide = el('guide');
-const effect = momentum, music = new FakeMusic(), objects = new Objects();
+const stored = (key: string) => localStorage.getItem(key);
+const effect = EFFECTS.find(e => e.name === (options.get('effect') ?? stored('effect'))) ?? EFFECTS[0];
+const music = new FakeMusic(), objects = new Objects();
 const tracking = new Tracking(objects, options.get('tracking') ?? 'ws://localhost:9100/ws/tracking');
 let demo = options.has('demo');
 
@@ -57,19 +61,52 @@ for (const [name, p] of Object.entries(effect.params)) {
   panel.append(row);
 }
 
+// ---- what is on show; right-click or the keys change it, and it is remembered
+const shown = { text: !options.has('clean') && stored('hide text') === null, circles: !options.has('clean') && stored('hide circles') === null };
+function show(what: 'text' | 'circles', on: boolean) {
+  shown[what] = on;
+  if (on) localStorage.removeItem(`hide ${what}`); else localStorage.setItem(`hide ${what}`, '1');
+  applyShown();
+}
+function applyShown() { hud.hidden = !shown.text; el('points').classList.toggle('bare', !shown.circles); }
+applyShown();
+
+function use(name: string) {
+  localStorage.setItem('effect', name);
+  const url = new URL(location.href);
+  url.searchParams.delete('effect');
+  history.replaceState(null, '', url);
+  location.reload();
+}
+const setDemo = (on: boolean) => { demo = on; if (!on) objects.update('demo', [], 1); };
+const fullScreen = () => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
+
+const backgroundMenu = (): Item[] => [
+  { label: 'debug text', checked: shown.text, run: () => show('text', !shown.text) },
+  { label: 'circles', checked: shown.circles, run: () => show('circles', !shown.circles) },
+  { label: 'sliders', checked: !panel.hidden, run: () => { panel.hidden = !panel.hidden; } },
+  { label: 'demo objects', checked: demo, run: () => setDemo(!demo) },
+  { heading: 'effect' },
+  ...EFFECTS.map(e => ({ label: e.name, checked: e === effect, run: () => use(e.name) })),
+  { heading: 'more' },
+  { label: 'remove all circles', run: () => points.clear() },
+  { label: 'match camera to screen', run: () => calibrate('c') },
+  { label: 'full screen', run: fullScreen },
+];
+const points = new TestPoints(el('points'), effect.roles, backgroundMenu);
+
 addEventListener('keydown', e => {
-  if (e.key === 'p') panel.hidden = !panel.hidden;
-  else if (e.key === 'h') hud.hidden = !hud.hidden;
-  else if (e.key === 'd') { demo = !demo; if (!demo) objects.update('demo', [], 1); }
-  else if (e.key === 'r') el('points').classList.toggle('bare');
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === 'Escape') closeMenu();
+  else if (e.key === 'p') panel.hidden = !panel.hidden;
+  else if (e.key === 'h') show('text', !shown.text);
+  else if (e.key === 'r') show('circles', !shown.circles);
+  else if (e.key === 'd') setDemo(!demo);
+  else if (e.key === 'f') fullScreen();
   else if (e.key === 'Backspace') points.clear();
-  else if (e.key === 'f') void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
+  else if (EFFECTS[+e.key - 1]) use(EFFECTS[+e.key - 1].name);
   else calibrate(e.key);
 });
-hud.hidden = options.has('clean');
-
-const points = new TestPoints(el('points'));
-if (options.has('clean')) el('points').classList.add('bare');
 
 function demoObjects(t: number): Sighting[] {
   return [
@@ -96,17 +133,24 @@ async function start() {
     objects.step(dt);
     if (now - checked > 500) {
       checked = now;
-      engine.active = nextCount(engine.active, effect.count, engine.gpuMs);
+      engine.setQuality(nextCount(engine.quality, 1, engine.gpuMs));
       drawGuide();
       hud.textContent = `${effect.name}  ${size}  ${fps.toFixed(0)} fps
-GPU ${engine.gpuMs ? engine.gpuMs.toFixed(1) : '?'} ms (aim ${TARGET_MS}, limit ${LIMIT_MS})  ${(engine.active / 1e6).toFixed(2)}M particles
+GPU ${engine.gpuMs ? engine.gpuMs.toFixed(1) : '?'} ms (aim ${TARGET_MS}, limit ${LIMIT_MS})  quality ${(engine.quality * 100).toFixed(0)}%
 ${music.name}  tracking ${tracking.connected ? `${tracking.rate.toFixed(0)}/s, ${tracking.raw.length} objects` : 'not connected'}${demo ? '  demo objects' : ''}
-p: sliders  c: calibrate  d: demo objects  h: hide text  f: full screen
-${points.count} test points   click: add  drag: move  scroll: resize  right-click: remove  r: hide rings  backspace: clear`;
+
+click         add a circle        r  circles on/off
+drag          move it             h  this text on/off
+scroll        resize it           p  sliders
+right-click   remove it, or       d  demo objects
+              change its role     c  match camera to screen
+right-click   menu                f  full screen
+ elsewhere                        backspace  remove all circles
+${EFFECTS.map((e, i) => `${i + 1}  ${e.name}`).join('     ')}`;
     }
     engine.render(t, dt, music.read(t, dt), objects.visible());
   };
   requestAnimationFrame(frame);
 }
-const fail = (e: unknown) => { hud.hidden = false; hud.textContent = String(e); };
+const fail = (e: unknown) => { console.error(e); hud.hidden = false; hud.textContent = String(e); };
 start().catch(fail);

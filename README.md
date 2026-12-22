@@ -11,16 +11,22 @@ npm install      # once
 npm run dev      # then open http://localhost:9110 in Chrome and press f for full screen
 ```
 
+Three effects so far, each with a picture and its sliders in [docs/pages.md](docs/pages.md):
+**1** momentum, **2** aquarium (dark pond from above), **3** aquarium bright (from the side).
+
 | Input | Does |
 |---|---|
-| Click empty space / drag / scroll on a ring / right-click | Add, move, resize, remove a **test point**, a stand-in for a tracked object |
-| `r` / backspace | Hide the rings / remove all test points |
-| `p` | Sliders for the effect |
+| Click / drag / scroll | Add a **circle** (a stand-in for a tracked object) / move it / resize it |
+| Right-click a circle | Remove it, or change what it **acts as** (food, predator, push, pull ...) |
+| Right-click elsewhere | Menu: debug text, circles, sliders, effect, and the rest |
+| `1` `2` `3` | Choose the effect |
+| `h` / `r` | Hide the text / the circles (they still work) |
+| `p` / `d` | Sliders / two objects that move by themselves |
 | `c` | Match the camera to the screen (below) |
-| `d` | Two objects that move by themselves |
-| `h` / `f` | Hide the text / full screen |
+| `f` / backspace | Full screen / remove all circles |
 
-Address options: `?clean` (no text or rings), `?demo`, `?tracking=ws://host:port/path`.
+Circles, their roles, the effect and what is hidden are remembered between visits.
+Address options: `?effect=name`, `?clean` (no text or circles), `?demo`, `?tracking=ws://host:port/path`.
 `npm test` runs the unit tests, `npm run check` the types. `npm run fake-tracking` imitates the
 client's tracking on port 9111.
 
@@ -135,9 +141,9 @@ What the wallpaper itself contributes, to recreate in a shader:
 
 ## Objects on the screen
 
-Tracked objects, hands and test points all reach an effect the same way: position, velocity,
+Tracked objects, hands and test circles all reach an effect the same way: position, velocity,
 size, colour and `presence` (0-1, fading in and out). Up to 16 at once. An effect can't tell a
-test point from a real object.
+test circle from a real object.
 
 - **Tracking** comes from the client's `ws://localhost:9100/ws/tracking`, about 15 times a second.
   `src/core/objects.ts` keeps objects moving in between, using their measured velocity.
@@ -146,15 +152,13 @@ test point from a real object.
 - The object detector also runs on the GPU (WebGPU, in the Tracking page). If it runs on the Mac
   mini too, its cost has to fit beside the model and the graphics. Not measured yet.
 
-## Adding an effect
+Tracked objects always take an effect's first role for now. Only test circles can change theirs.
 
-Copy `src/effects/momentum.ts`. An effect is its sliders and two WGSL functions: `force` (how each
-particle accelerates) and `color` (the light it adds). `src/core/forces.wgsl.ts` has forces to
-combine: `flow`, `objectForce` (push, carry, swirl) and `shockwave` (rings after a hit). The engine
-does the rest: fixed 120 Hz steps, drawing, trails, glow, and cutting particles above 6 ms.
+## The framework
 
-Built so far: particle effects, on made-up music. Next: the real music signals (OSC bridge), then
-grid sand, which needs a second kind of effect.
+Every effect is one file on shared code: [docs/framework.md](docs/framework.md) explains it, how to add
+an effect, and what has been learned so far. **Read it before writing an effect.** Next: the real
+music signals (OSC bridge), then grid sand.
 
 ## Design
 
@@ -172,11 +176,6 @@ These decisions come from the measurements in `bench/README.md`.
 | **Bulk sand is a grid**, updated in 2x2 blocks that shift every step | 0.05 ms at 1080p, and no grain is lost |
 | **Colliding grains are for small counts**, about 16k | Deep piles of 64k and more collapsed in the first solver |
 | **Physics uses a fixed time step** with small substeps | [Small Steps in Physics Simulation](https://diglib.eg.org/handle/10.1145/3309486-3340247) |
-
-**Every effect has the same four parts:** `setup` (buffers), `map` (music to forces), `step`
-(physics on the GPU, fixed time step) and `draw`. Physics never reads the audio, only forces, so
-the music mapping can change without touching the simulation. Shared blocks: particles, forces,
-neighbour grid, fields, glow.
 
 **Audio:** the SuperConductor Playback app plays the music and sends its measurements as OSC. A
 small bridge passes them to the page over a WebSocket, because browsers can't receive OSC. The

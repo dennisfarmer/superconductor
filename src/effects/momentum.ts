@@ -3,7 +3,9 @@
 import type { ParticleEffect } from '../core/effect.ts';
 
 export const momentum: ParticleEffect = {
+  kind: 'particles',
   name: 'momentum',
+  roles: ['push', 'pull', 'swirl'],
   count: 1_000_000,
   params: {
     drift: { value: 90, min: 0, max: 400 },
