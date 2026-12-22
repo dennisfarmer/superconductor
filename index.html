@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>SuperConductor Graphics</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  #hud, #panel, #guide { position: fixed; color: #aaa; font: 14px ui-monospace, monospace; white-space: pre; }
+  #hud { left: 16px; top: 16px; }
+  #panel { right: 16px; top: 16px; display: grid; gap: 6px; }
+  #panel label { display: grid; grid-template-columns: 110px 180px 50px; align-items: center; }
+  #guide { inset: 0; display: grid; place-items: center; text-align: center; font-size: 28px; pointer-events: none; }
+  #points { position: fixed; inset: 0; }
+  .point { position: absolute; aspect-ratio: 1; box-sizing: border-box; border: 2px solid; border-radius: 50%; translate: -50% -50%; cursor: grab; touch-action: none; }
+  .point:active { cursor: grabbing; }
+  #points.bare .point { border-color: transparent !important; }
+  [hidden] { display: none !important; }
+</style>
+<canvas id="view"></canvas>
+<div id="points"></div>
+<div id="hud"></div><div id="panel" hidden></div><div id="guide" hidden></div>
+<script type="module" src="/src/main.ts"></script>
+</html>

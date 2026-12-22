@@ -4,7 +4,27 @@ A small real-time graphics library that visualizes SuperConductor's music, runni
 Mac mini at 4K. It covers the same ground as the TouchDesigner visualizers (`touchdesigner`
 branch), written as code instead of node networks.
 
-Nothing is built yet. The branch is checked out as `superconductor_graphics/`, next to
+## Running it
+
+```bash
+npm install      # once
+npm run dev      # then open http://localhost:9110 in Chrome and press f for full screen
+```
+
+| Input | Does |
+|---|---|
+| Click empty space / drag / scroll on a ring / right-click | Add, move, resize, remove a **test point**, a stand-in for a tracked object |
+| `r` / backspace | Hide the rings / remove all test points |
+| `p` | Sliders for the effect |
+| `c` | Match the camera to the screen (below) |
+| `d` | Two objects that move by themselves |
+| `h` / `f` | Hide the text / full screen |
+
+Address options: `?clean` (no text or rings), `?demo`, `?tracking=ws://host:port/path`.
+`npm test` runs the unit tests, `npm run check` the types. `npm run fake-tracking` imitates the
+client's tracking on port 9111.
+
+The branch is checked out as `superconductor_graphics/`, next to
 `superconductor_client/`, by `make worktrees` in the client.
 
 ## Target hardware
@@ -113,9 +133,32 @@ What the wallpaper itself contributes, to recreate in a shader:
 - dark, low-contrast blue and violet, with broad soft light
 - very slow movement, with the sheets shifting separately
 
+## Objects on the screen
+
+Tracked objects, hands and test points all reach an effect the same way: position, velocity,
+size, colour and `presence` (0-1, fading in and out). Up to 16 at once. An effect can't tell a
+test point from a real object.
+
+- **Tracking** comes from the client's `ws://localhost:9100/ws/tracking`, about 15 times a second.
+  `src/core/objects.ts` keeps objects moving in between, using their measured velocity.
+- **Calibration** (`c`): put one object in each of four circles and press space. It handles a camera
+  at an angle, rotated or mirrored, and is remembered. Tested with simulated positions only.
+- The object detector also runs on the GPU (WebGPU, in the Tracking page). If it runs on the Mac
+  mini too, its cost has to fit beside the model and the graphics. Not measured yet.
+
+## Adding an effect
+
+Copy `src/effects/momentum.ts`. An effect is its sliders and two WGSL functions: `force` (how each
+particle accelerates) and `color` (the light it adds). `src/core/forces.wgsl.ts` has forces to
+combine: `flow`, `objectForce` (push, carry, swirl) and `shockwave` (rings after a hit). The engine
+does the rest: fixed 120 Hz steps, drawing, trails, glow, and cutting particles above 6 ms.
+
+Built so far: particle effects, on made-up music. Next: the real music signals (OSC bridge), then
+grid sand, which needs a second kind of effect.
+
 ## Design
 
-No library code yet. These decisions come from the measurements in `bench/README.md`.
+These decisions come from the measurements in `bench/README.md`.
 
 | Decision | Evidence |
 |---|---|

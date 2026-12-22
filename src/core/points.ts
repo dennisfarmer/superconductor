@@ -1,0 +1,73 @@
+/** Test points: stand-ins for tracked objects that you place and drag with the mouse. They go
+ *  through the same path as tracking, so an effect can't tell the difference.
+ *
+ *  Click empty space: add.  Drag: move.  Scroll on a point: resize.  Right-click: remove. */
+import { MAX_OBJECTS } from './objects.ts';
+import type { Objects, Sighting } from './objects.ts';
+
+const COLORS: [number, number, number][] = [[1, .5, .2], [.2, 1, .75], [.75, .45, 1], [1, .85, .3], [.35, .65, 1], [1, .35, .55]];
+const SAVED = 'test points';
+
+export class TestPoints {
+  private points = new Map<string, { at: Sighting; ring: HTMLElement }>();
+  private layer: HTMLElement;
+  private next = 0;
+
+  constructor(layer: HTMLElement) {
+    this.layer = layer;
+    try { for (const p of JSON.parse(localStorage.getItem(SAVED) ?? '[]')) this.add(p.x, p.y, p.radius); } catch { /* start empty */ }
+    layer.addEventListener('contextmenu', e => e.preventDefault());
+    layer.addEventListener('pointerdown', e => {
+      if (e.target === layer && e.button === 0) {
+        const ring = this.add(e.clientX / innerWidth, e.clientY / innerHeight);
+        if (ring) this.drag(ring, e);
+      }
+    });
+  }
+
+  get count() { return this.points.size; }
+
+  clear() { for (const key of [...this.points.keys()]) this.remove(key); }
+
+  /** Called every frame: hands the points to `objects` like any other source. */
+  send(objects: Objects, dt: number) { objects.update('test', [...this.points.values()].map(p => p.at), dt); }
+
+  private add(x: number, y: number, radius = 0.04): string | null {
+    if (this.points.size >= MAX_OBJECTS) return null;
+    const key = String(this.next++), ring = document.createElement('div');
+    const at: Sighting = { key, x, y, radius, color: COLORS[+key % COLORS.length], seen: true };
+    ring.className = 'point';
+    ring.style.borderColor = `rgb(${at.color.map(c => c * 255).join()})`;
+    ring.addEventListener('pointerdown', e => { if (e.button === 2) this.remove(key); else if (e.button === 0) this.drag(key, e); });
+    ring.addEventListener('wheel', e => {
+      e.preventDefault();
+      at.radius = Math.min(0.2, Math.max(0.01, at.radius * Math.exp(-e.deltaY * 0.002)));
+      this.place(key); this.save();
+    }, { passive: false });
+    this.layer.append(ring);
+    this.points.set(key, { at, ring });
+    this.place(key); this.save();
+    return key;
+  }
+
+  private drag(key: string, start: PointerEvent) {
+    const { at, ring } = this.points.get(key)!;
+    const dx = at.x - start.clientX / innerWidth, dy = at.y - start.clientY / innerHeight;
+    ring.setPointerCapture(start.pointerId);
+    ring.onpointermove = e => {
+      at.x = Math.min(1, Math.max(0, e.clientX / innerWidth + dx));
+      at.y = Math.min(1, Math.max(0, e.clientY / innerHeight + dy));
+      this.place(key);
+    };
+    ring.onpointerup = ring.onpointercancel = () => { ring.onpointermove = null; this.save(); };
+  }
+
+  private remove(key: string) { this.points.get(key)?.ring.remove(); this.points.delete(key); this.save(); }
+
+  private place(key: string) {
+    const { at, ring } = this.points.get(key)!;
+    ring.style.left = `${at.x * 100}%`; ring.style.top = `${at.y * 100}%`; ring.style.width = `${at.radius * 200}vw`;
+  }
+
+  private save() { localStorage.setItem(SAVED, JSON.stringify([...this.points.values()].map(({ at }) => ({ x: at.x, y: at.y, radius: at.radius })))); }
+}

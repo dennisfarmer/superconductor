@@ -1,0 +1,19 @@
+{
+  "name": "superconductor-graphics",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 9110 --strictPort",
+    "build": "tsc && vite build",
+    "check": "tsc",
+    "test": "node --test tests/*.test.ts",
+    "fake-tracking": "node tools/fake_tracking.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@webgpu/types": "^0.1.74",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "ws": "^8.23.4"
+  }
+}

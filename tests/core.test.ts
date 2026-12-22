@@ -1,0 +1,68 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { nextCount } from '../src/core/budget.ts';
+import { apply, IDENTITY, solve } from '../src/core/mapping.ts';
+import { Objects, readOverlay } from '../src/core/objects.ts';
+import type { Overlay } from '../src/core/objects.ts';
+
+const close = (a: number, b: number, e = 1e-6) => assert.ok(Math.abs(a - b) < e, `${a} is not ${b}`);
+const marks = [{ x: .15, y: .15 }, { x: .85, y: .15 }, { x: .85, y: .85 }, { x: .15, y: .85 }];
+
+test('calibration recovers a tilted, mirrored camera', () => {
+  const camera = [-0.8, 0.05, 0.9, 0.04, 0.7, 0.1, 0.1, 0.2, 1];    // screen to camera
+  const m = solve(marks.map(p => apply(camera, p)), marks)!;
+  for (const p of [{ x: .5, y: .5 }, { x: .02, y: .97 }]) { const q = apply(m, apply(camera, p)); close(q.x, p.x); close(q.y, p.y); }
+});
+
+test('calibration refuses points in a line', () => {
+  assert.equal(solve([0, 1, 2, 3].map(i => ({ x: i / 4, y: i / 4 })), marks), null);
+});
+
+test('objects move smoothly between 15 Hz updates', () => {
+  const o = new Objects(), speed = 0.3;
+  let last = 0, worst = 0;
+  for (let f = 0; f < 240; f++) {
+    const x = 0.1 + speed * f / 60;
+    if (f % 4 === 0) o.update('object', [{ key: '1', x, y: .5, radius: .05, color: [1, 1, 1], seen: true }], 4 / 60);
+    o.step(1 / 60);
+    const now = o.all.get('object:1')!;
+    if (f > 120) { worst = Math.max(worst, Math.abs(now.x - last - speed / 60)); close(now.x, x + speed / 60, 0.01); }
+    last = now.x;
+  }
+  assert.ok(worst < 0.25 * speed / 60, `uneven frame step ${worst}`);
+});
+
+test('a lost object stops, fades and goes; a hidden one stays', () => {
+  const o = new Objects(), s = { key: '1', x: .5, y: .5, radius: .05, color: [1, 1, 1] as [number, number, number], seen: true };
+  for (let i = 0; i < 30; i++) { o.update('object', [s], 1 / 15); o.step(1 / 15); }
+  o.update('object', [{ ...s, seen: false }], 1 / 15);
+  for (let i = 0; i < 120; i++) o.step(1 / 60);
+  close(o.all.get('object:1')!.presence, 0.5, 0.01);
+  o.update('object', [], 1 / 15);
+  for (let i = 0; i < 120; i++) o.step(1 / 60);
+  assert.equal(o.all.size, 0);
+});
+
+test('one source does not clear another', () => {
+  const o = new Objects();
+  o.update('mouse', [{ key: '0', x: .5, y: .5, radius: .05, color: [1, 1, 1], seen: true }], 1 / 60);
+  o.update('object', [], 1 / 15);
+  assert.equal(o.all.get('mouse:0')!.target, 1);
+});
+
+test('overlay boxes become screen positions, and hands keep their keys when their order changes', () => {
+  const m: Overlay = { type: 'overlay', width: 960, height: 540, objects: [{ identity: 3, box: [432, 222, 528, 318], color: '#ff0000' }], hands: [[0, 0, 96, 96], [800, 400, 896, 496]] };
+  const a = readOverlay(m, IDENTITY);
+  close(a.objects[0].x, .5); close(a.objects[0].y, .5); close(a.objects[0].radius, .05, 1e-3);
+  assert.deepEqual(a.objects[0].color, [1, 0, 0]);
+  const b = readOverlay({ ...m, hands: [m.hands![1], m.hands![0]] }, IDENTITY, a.hands);
+  assert.deepEqual(b.hands.map(h => h.key), ['1', '0']);
+});
+
+test('the budget cuts above the limit, waits in between, and recovers', () => {
+  assert.equal(nextCount(1000, 1000, 5), 1000);
+  assert.equal(nextCount(1000, 1000, 8), 850);
+  assert.equal(nextCount(210, 1000, 50), 200);
+  assert.equal(nextCount(500, 1000, 3), 525);
+  assert.equal(nextCount(500, 1000, 0), 500);
+});
