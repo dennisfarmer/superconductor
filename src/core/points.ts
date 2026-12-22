@@ -2,7 +2,7 @@
  *  through the same path as tracking, so an effect can't tell the difference.
  *
  *  Click empty space: add.  Drag: move.  Scroll on a point: resize.  Right-click: menu. */
-import { closeMenu, openMenu } from './menu.ts';
+import { closeMenu, onRightClick, openMenu } from './menu.ts';
 import type { Item } from './menu.ts';
 import { MAX_OBJECTS } from './objects.ts';
 import type { Objects, Sighting } from './objects.ts';
@@ -21,8 +21,7 @@ export class TestPoints {
     this.layer = layer;
     this.roles = roles;
     try { for (const p of JSON.parse(localStorage.getItem(SAVED) ?? '[]')) this.add(p.x, p.y, p.radius, p.role); } catch { /* start empty */ }
-    layer.addEventListener('contextmenu', e => {
-      e.preventDefault();
+    onRightClick(e => {
       const key = (e.target as HTMLElement).dataset.key;
       openMenu(e.clientX, e.clientY, key === undefined ? background() : this.menu(key));
     });
@@ -44,7 +43,7 @@ export class TestPoints {
   private menu(key: string): Item[] {
     const p = this.points.get(key)!;
     return [
-      { label: 'remove', run: () => this.remove(key) },
+      { label: 'remove this circle', run: () => this.remove(key) },
       { heading: 'acts as' },
       ...this.roles.map((label, role) => ({ label, checked: p.at.role % this.roles.length === role, run: () => { p.at.role = role; this.place(key); this.save(); } })),
     ];

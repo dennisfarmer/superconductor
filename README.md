@@ -18,7 +18,7 @@ Three effects so far, each with a picture and its sliders in [docs/pages.md](doc
 |---|---|
 | Click / drag / scroll | Add a **circle** (a stand-in for a tracked object) / move it / resize it |
 | Right-click a circle | Remove it, or change what it **acts as** (food, predator, push, pull ...) |
-| Right-click elsewhere | Menu: debug text, circles, sliders, effect, and the rest |
+| Right-click elsewhere, Control-click, or `m` | Menu: everything, with its shortcut key |
 | `1` `2` `3` | Choose the effect |
 | `h` / `r` | Hide the text / the circles (they still work) |
 | `p` / `d` | Sliders / two objects that move by themselves |

@@ -5,7 +5,7 @@ import { IDENTITY, solve } from './core/mapping.ts';
 import type { Mapping, Point } from './core/mapping.ts';
 import { Objects, Tracking } from './core/objects.ts';
 import type { Sighting } from './core/objects.ts';
-import { closeMenu } from './core/menu.ts';
+import { closeMenu, openMenu } from './core/menu.ts';
 import type { Item } from './core/menu.ts';
 import { TestPoints } from './core/points.ts';
 import { FakeMusic } from './core/signals.ts';
@@ -82,22 +82,30 @@ const setDemo = (on: boolean) => { demo = on; if (!on) objects.update('demo', []
 const fullScreen = () => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
 
 const backgroundMenu = (): Item[] => [
-  { label: 'debug text', checked: shown.text, run: () => show('text', !shown.text) },
-  { label: 'circles', checked: shown.circles, run: () => show('circles', !shown.circles) },
-  { label: 'sliders', checked: !panel.hidden, run: () => { panel.hidden = !panel.hidden; } },
-  { label: 'demo objects', checked: demo, run: () => setDemo(!demo) },
   { heading: 'effect' },
-  ...EFFECTS.map(e => ({ label: e.name, checked: e === effect, run: () => use(e.name) })),
+  ...EFFECTS.map((e, i) => ({ label: e.name, keys: String(i + 1), checked: e === effect, run: () => use(e.name) })),
+  { heading: 'show' },
+  { label: 'debug text', keys: 'H', checked: shown.text, run: () => show('text', !shown.text) },
+  { label: 'circles', keys: 'R', checked: shown.circles, run: () => show('circles', !shown.circles) },
+  { label: 'sliders', keys: 'P', checked: !panel.hidden, run: () => { panel.hidden = !panel.hidden; } },
+  { label: 'demo objects', keys: 'D', checked: demo, run: () => setDemo(!demo) },
+  { label: 'full screen', keys: 'F', checked: !!document.fullscreenElement, run: fullScreen },
+  { heading: 'circles' },
+  { label: 'add', keys: 'click' },
+  { label: 'move', keys: 'drag' },
+  { label: 'resize', keys: 'scroll' },
+  { label: 'remove, or change role', keys: 'right-click it' },
+  { label: 'remove all', keys: 'backspace', run: () => points.clear() },
   { heading: 'more' },
-  { label: 'remove all circles', run: () => points.clear() },
-  { label: 'match camera to screen', run: () => calibrate('c') },
-  { label: 'full screen', run: fullScreen },
+  { label: 'match camera to screen', keys: 'C', run: () => calibrate('c') },
+  { label: 'this menu', keys: 'M, right-click' },
 ];
 const points = new TestPoints(el('points'), effect.roles, backgroundMenu);
 
 addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key === 'Escape') closeMenu();
+  else if (e.key === 'm') { if (!closeMenu()) openMenu(innerWidth / 2 - 130, innerHeight / 4, backgroundMenu()); }
   else if (e.key === 'p') panel.hidden = !panel.hidden;
   else if (e.key === 'h') show('text', !shown.text);
   else if (e.key === 'r') show('circles', !shown.circles);
@@ -144,7 +152,7 @@ drag          move it             h  this text on/off
 scroll        resize it           p  sliders
 right-click   remove it, or       d  demo objects
               change its role     c  match camera to screen
-right-click   menu                f  full screen
+right-click   menu (or m)         f  full screen
  elsewhere                        backspace  remove all circles
 ${EFFECTS.map((e, i) => `${i + 1}  ${e.name}`).join('     ')}`;
     }

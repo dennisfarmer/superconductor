@@ -6,7 +6,7 @@
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
   canvas { display: block; width: 100vw; height: 100vh; }
   #hud, #panel, #guide { position: fixed; color: #aaa; font: 14px ui-monospace, monospace; white-space: pre; }
-  #hud { left: 16px; top: 16px; }
+  #hud { left: 16px; top: 16px; pointer-events: none; }
   #panel { right: 16px; top: 16px; display: grid; gap: 6px; }
   #panel label { display: grid; grid-template-columns: 110px 180px 50px; align-items: center; }
   #guide { inset: 0; display: grid; place-items: center; text-align: center; font-size: 28px; pointer-events: none; }
@@ -19,7 +19,10 @@
   #hud { text-shadow: 0 0 4px #000; color: #ddd; }
   #panel { background: #0009; padding: 10px; border-radius: 6px; }
   #menu { position: fixed; z-index: 1; min-width: 190px; padding: 6px; border-radius: 8px; background: #161a20f2; box-shadow: 0 4px 24px #000a; font: 15px system-ui, sans-serif; }
-  #menu button { display: block; width: 100%; padding: 7px 10px; border: 0; border-radius: 5px; background: none; color: #eee; font: inherit; text-align: left; white-space: pre; }
+  #menu .row { display: flex; justify-content: space-between; gap: 28px; box-sizing: border-box; width: 100%; padding: 7px 10px; border: 0; border-radius: 5px; background: none; color: #eee; font: inherit; text-align: left; white-space: pre; }
+  #menu div.row { color: #aab3c0; }
+  #menu kbd { color: #8a94a3; font: 13px ui-monospace, monospace; }
+  #menu button:hover kbd { color: #fff; }
   #menu button:hover { background: #2f6fd0; }
   #menu .heading { padding: 8px 10px 3px; color: #8a94a3; font-size: 12px; }
   [hidden] { display: none !important; }

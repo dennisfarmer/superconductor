@@ -69,6 +69,12 @@ Not built yet: grid sand and fluids, which need a third kind that keeps a grid.
   threshold makes fish flee from ordinary movement and crowd the edges.
 - Dust that loops over things costs particles x things x 2 steps a frame. The pond is 220,000 x 20.
 
+**Input**
+- Use `onRightClick` (`menu.ts`) for right-clicks. It listens for the press itself, on the whole page: the
+  browser's `contextmenu` event alone missed clicks in the real full-screen window, and text over the
+  picture blocked it.
+- Give every menu item its key (`keys`), so nobody has to remember them.
+
 **Performance**
 - Aim for 4 ms and stay under 6 (README, Target hardware). Memory traffic is the limit, not maths.
 - Time one effect at a time; two pages open at once distort both.
