@@ -1,5 +1,0 @@
-numpy
-scipy
-opencv-python
-mediapipe
-librosa>=0.10,<1
