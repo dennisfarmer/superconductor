@@ -91,6 +91,8 @@ such a copy beside white text. What that should mean for the visuals:
 - use bright shapes on a dark background: the copy still shows on 25% grey and is gone at 50%
 - the copy was roughly 25 mm (about 100 px) away from roughly eye level, so leave at least that
   much dark space around bright shapes
+- most people will stand over the display, so the copy shifts up or down: horizontal lines, curves
+  and dots show it, vertical lines hide it
 - small text will look doubled, so keep text large or dimmer
 - it can only be judged in the case, not on a laptop or in a screenshot
 
