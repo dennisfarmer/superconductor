@@ -122,7 +122,7 @@ No library code yet. These decisions come from the measurements in `bench/README
 | **Music comes first.** Every effect has a GPU time budget, and the renderer lowers resolution, then frame rate, when the model slows down | The model loses time to graphics before any frame is late |
 | **WebGPU with WGSL**, not Metal | Same compute and quad speed; full-screen passes and pixel particles 8-22% slower; same effect on the model. It gives instant reload and runs in the pages we already have |
 | **State lives in GPU buffers** and compute shaders update it; the CPU only sends forces | 4M particles move in 1 ms |
-| **Particles are added into a buffer as pixels.** Quads only for a few large sprites | 2.6x faster at 1M, 5.8x at 4M |
+| **Particles are added into a buffer as pixels.** Quads only for a few large sprites | 2.8x faster at 1M, 5.8x at 4M |
 | **Few passes, each doing more** | A 9-tap blur costs the same as a plain copy: memory is the limit, not maths |
 | **rg11b10f for colour**, rgba16f only where alpha or negative values are needed | Half the cost |
 | **Simulate and blur at 1080p or 1440p**, draw thin bright lines at 4K | Cost follows pixel count |
