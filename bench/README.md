@@ -5,9 +5,9 @@ The numbers behind the design decisions in the main README.
 ## On the Mac mini: how much graphics fits beside the model
 
 ```bash
-# once: superconductor_server's environment, then the base weights (2.8 GB)
+# once: superconductor_server's environment and the model weights. It recognises this Mac mini
+# (M5 Pro) and downloads mrt2_base (2.8 GB) as well as mrt2_small.
 make -C ../superconductor_server setup
-"$(conda info --base)/envs/sc_env/bin/mrt" models download mrt2_base
 
 # about a minute; quit other apps and stop the music server first
 python3 bench/contention.py
