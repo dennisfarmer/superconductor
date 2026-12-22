@@ -17,6 +17,20 @@ It runs the graphics load alone, `mrt2_base` alone (paced like the server: 5-fra
 ahead), then both, in native Metal and in WebGPU, and saves `bench/results/*.json`. Needs Xcode's
 command line tools and Google Chrome. **The model has to stay under 40 ms per frame with 0 gaps.**
 
+## Results: the display case Mac mini, M5 Pro (16 GPU cores, 307 GB/s), 2026-12-22
+
+`mrt2_base` with graphics at 60 fps, 5 seconds per row. A "pass" reads and writes one 4K
+rgba16f texture, about 0.5 ms of GPU time here.
+
+| Load | Model, ms per 40 ms frame (worst block) | Gaps in the music | Graphics frames late |
+|---|---|---|---|
+| Model alone | 27.0 (29.3) | 1 of 26 blocks | |
+| + 2 passes, Metal / WebGPU | 28.4 (28.5) / 28.3 (32.3) | 0 / 0 | 0% / 0% |
+| + 6 passes, Metal / WebGPU | 30.5 (30.6) / 30.9 (34.5) | 0 / 0 | 0% / 0% |
+| + 12 passes, Metal / WebGPU | 33.4 (38.5) / 34.2 (41.8) | 0 / 0 | 0% / 0% |
+
+The one gap was with no graphics running, and its cause isn't known.
+
 ## Results: MacBook Pro M3 Pro (18 GPU cores, 150 GB/s), on battery, 2026-12-22
 
 `mrt2_base` with graphics at 60 fps. A "pass" reads and writes one 4K rgba16f texture.

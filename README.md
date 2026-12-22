@@ -24,12 +24,12 @@ The Mac mini's chip, memory and core count are as Dennis reported them. Chip fig
 **The Mac mini also runs the music model (`mrt2_base`) at the same time,** on the same GPU and
 memory bandwidth. That sets the rendering budget:
 
-- Measured on the M3 Pro: the model alone takes 45 ms per 40 ms frame, and graphics add to that
-  almost one for one. Six 4K passes per frame made it 61-62 ms while the picture stayed smooth.
-- Estimate for the M5 Pro, scaling by memory bandwidth: about 22 ms alone, leaving 18 ms in every
-  40 for graphics. Keeping about half of that spare gives **about 4 ms of GPU time per frame at 60 fps**.
-- **Not measured on the Mac mini yet.** Run `python3 bench/contention.py` there (`bench/README.md`)
-  before relying on this.
+- **Budget: 4 ms of GPU time per frame at 60 fps, and never over 6 ms.** Measured on the Mac mini
+  on 2026-12-22 (`bench/README.md`); a full-screen 4K rgba16f pass takes about 0.5 ms there.
+- The model alone takes 27 ms per 40 ms frame. About 3 ms of graphics per frame made that 31 ms
+  (worst 35), and about 6 ms made it 34 ms (worst 42), with no gaps in the music.
+- Not covered by that test: long runs in the closed case, where heat may slow the chip, and the
+  other programs that will run there (client, tracking, Playback app).
 
 **Development machine:** MacBook Pro (Mac15,6), M3 Pro with 12-core CPU and 18-core GPU, 18 GB
 memory, macOS 27.4, Chrome 159. Performance has to be measured on the Mac mini, not here.
