@@ -70,9 +70,10 @@ Not built yet: grid sand and fluids, which need a third kind that keeps a grid.
 - Dust that loops over things costs particles x things x 2 steps a frame. The pond is 220,000 x 20.
 
 **Input**
-- Use `onRightClick` (`menu.ts`) for right-clicks. It listens for the press itself, on the whole page: the
-  browser's `contextmenu` event alone missed clicks in the real full-screen window, and text over the
-  picture blocked it.
+- Use `onRightClick` (`menu.ts`) for right-clicks. It listens for the press itself, on the whole page.
+  With the browser's `contextmenu` event alone, right-click failed for Dennis in the full-screen window on
+  the TV. Two causes were found and fixed (text over the picture blocked it, and a Control-click also added a
+  circle), but which one he hit isn't known.
 - Give every menu item its key (`keys`), so nobody has to remember them.
 
 **Performance**
