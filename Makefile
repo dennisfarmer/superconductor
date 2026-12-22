@@ -158,6 +158,8 @@ SVGEN_DIR := $(SETUP_HF)/hub/models--$(subst /,--,$(SVGEN_REPO))
 setup:
 ifeq ($(shell uname -s),Darwin)
 	@if [ -x "$(ENV_PREFIX)/bin/python" ]; then echo "sc_env already exists"; else ./setup_env.sh; fi
+	@sed -n '/tracking pins: begin/,/tracking pins: end/s/^ *- //p' environment.yml \
+	  | "$(ENV_PREFIX)/bin/python" -m pip install -r /dev/stdin
 	@"$(ENV_PREFIX)/bin/python" -m pip install --no-deps -e .
 else
 	@test -x .venv/bin/python || python3.12 -m venv .venv
@@ -183,16 +185,19 @@ setup-stamp:
 	@mkdir -p $(dir $(SETUP_STAMP))
 	@{ printf '%s\n' '$(SETUP_HASH_EXTRA)'; cat $(SETUP_HASH_FILES); } | $(HASH_CMD) | awk '{print $$1}' > $(SETUP_STAMP)
 
-# Fast when the interpreter and the stamp are already in place.
+# Fast when the interpreter, this package and a matching stamp are already in place.
+# sc_env can exist without this package: the server's setup creates it too.
 # With DESCRIBE=1, the SVGen weights have to be there too.
 ensure-setup:
 	@hash=$$({ printf '%s\n' '$(SETUP_HASH_EXTRA)'; cat $(SETUP_HASH_FILES); } | $(HASH_CMD) | awk '{print $$1}'); \
 	stamp="$(SETUP_STAMP)"; \
-	describe_ok=1; \
+	describe_ok=1; pkg_ok=0; \
 	if [ -n "$(DESCRIBE)" ] && [ ! -d "$(SVGEN_DIR)" ]; then describe_ok=0; fi; \
-	if [ -x "$(SETUP_PY)" ] && [ "$$describe_ok" = 1 ] \
-	   && { [ ! -f "$$stamp" ] || [ "$$(cat "$$stamp")" = "$$hash" ]; }; then \
-	  if [ ! -f "$$stamp" ]; then mkdir -p "$$(dirname "$$stamp")" && printf '%s\n' "$$hash" > "$$stamp"; fi; \
+	for d in "$(dir $(SETUP_PY))"../lib/python*/site-packages/superconductor-*.dist-info; do \
+	  if [ -d "$$d" ]; then pkg_ok=1; fi; \
+	done; \
+	if [ -x "$(SETUP_PY)" ] && [ "$$describe_ok" = 1 ] && [ "$$pkg_ok" = 1 ] \
+	   && [ -f "$$stamp" ] && [ "$$(cat "$$stamp")" = "$$hash" ]; then \
 	  echo "setup already done"; \
 	else \
 	  $(MAKE) setup; \
