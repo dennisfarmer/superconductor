@@ -8,8 +8,12 @@ branch), written as code instead of node networks.
 
 ```bash
 npm install      # once
-npm run dev      # then open http://localhost:9110 in Chrome and press f for full screen
+npm run dev      # then open http://localhost:9110 in Safari or Chrome and press f for full screen
 ```
+
+Dennis uses Safari. The aquarium was checked in Safari 27's engine on 2026-12-22 (60 fps, right-click
+and Control-click work). The benchmarks and GPU budget were measured in Chrome. Open one copy at a
+time: two compete for the GPU.
 
 Three effects so far, each with a picture and its sliders in [docs/pages.md](docs/pages.md):
 **1** momentum, **2** aquarium (dark pond from above), **3** aquarium bright (from the side).
