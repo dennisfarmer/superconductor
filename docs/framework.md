@@ -7,7 +7,7 @@ All effects run on the code in `src/core/`. An effect is one file in `src/effect
 tracking (15/s) ┐
 test circles    ┼► Objects: smoothing, velocity, presence ┐
 demo objects    ┘                                         ├► World (one uniform) ► effect ► glow ► screen
-music ───────────► Signals: level, bass, hit, beat ... ───┘         ▲
+music ───────────► Signals: kick, snare, notes, beat ... ─┘         ▲
 sliders ─────────► P ───────────────────────────────────────────────┘
 ```
 
@@ -22,8 +22,26 @@ sliders ─────────► P ─────────────
 | `shapes.wgsl.ts` | For scenes: `over`, `ball` (glossy glass), `caustic` (light net), `rainbow` |
 | `objects.ts`, `mapping.ts` | Objects from every source; camera to screen |
 | `points.ts`, `menu.ts` | Test circles and the right-click menu |
-| `signals.ts` | The music. Only a made-up beat so far |
 | `budget.ts` | When to lower quality |
+
+## Music (`src/music/`)
+
+Three sources give the same `Signals`: `audio-file.ts` (any file, standalone), `superconductor.ts` (plays and steers
+the local server) and a made-up beat. `analysis.ts` does the listening and has tests. In WGSL:
+
+| Name | Meaning |
+|---|---|
+| `W.kick` `W.snare` `W.hat` | Jump to 0.25-1 on a hit, then fade over ~0.15 s (hat ~0.07 s) |
+| `W.kickAge` `W.snareAge` `W.hatAge` | Seconds since the last one: use these for things that travel outward |
+| `W.hit` `W.hitAge` | The last kick or snare |
+| `band(i)` | 0-15, low to high, 40 Hz to 16 kHz, 0-1 |
+| `note(i)` | 0-47, semitones from C2, 0-1. Usually only a few are lit |
+| `harmony(i)` | 0-11, C to B, held for ~2 s: for colour and slow shapes |
+| `W.level` `W.energy` `W.build` | Loudness now; over seconds; -1 calming to 1 building |
+| `W.bass` `W.treble` `W.brightness` | 0-1 |
+| `W.beat` `W.bar` `W.beats` | 0-1 through the beat and the bar; beats so far |
+
+Give each musical thing its own visible thing. If everything follows loudness, nothing looks in sync.
 
 ## Two kinds of effect
 

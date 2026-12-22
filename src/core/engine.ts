@@ -6,8 +6,8 @@ import type { Shared, Simulation } from './gpu.ts';
 import type { TrackedObject } from './objects.ts';
 import { Particles } from './particles.ts';
 import { Scene } from './scene.ts';
-import type { Signals } from './signals.ts';
-import { WORLD, WORLD_BYTES } from './world.wgsl.ts';
+import type { Signals } from '../music/signals.ts';
+import { AT, WORLD, WORLD_BYTES } from './world.wgsl.ts';
 
 const STEP = 1 / 120;
 const MAX_STEPS = 4;          // after a stall, drop time rather than fall further behind
@@ -154,8 +154,10 @@ export class Engine {
     f.fill(0);
     f.set([WORLD.w, WORLD.h, STEP, time, signals.level, signals.bass, signals.treble, signals.hit, signals.hitAge, signals.beat, signals.bar]);
     u[11] = this.stepCount; u[12] = objects.length; u[13] = sim.particleCount; u[14] = sim.gridW; u[15] = sim.gridH;
+    f.set([signals.kick, signals.snare, signals.hat, signals.energy, signals.kickAge, signals.snareAge, signals.hatAge, signals.build, signals.brightness, signals.beats], AT.music);
+    f.set(signals.bands, AT.bands); f.set(signals.notes, AT.notes); f.set(signals.harmony, AT.harmony);
     objects.forEach((o, i) => {
-      const at = 16 + i * 12;
+      const at = AT.objects + i * 12;
       f.set([o.x * WORLD.w, o.y * WORLD.h, o.vx * WORLD.w, o.vy * WORLD.h, o.radius * WORLD.w, o.presence], at);
       u[at + 6] = o.role % this.effect.roles.length;
       f.set([...o.color, 1], at + 8);

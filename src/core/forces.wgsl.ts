@@ -1,5 +1,9 @@
 /** Forces any effect can add together. All return an acceleration. */
 export const FORCES_WGSL = /* wgsl */ `
+fn band(i: u32) -> f32 { return W.bands[i / 4u][i % 4u]; }         // 0-15, low to high
+fn note(i: u32) -> f32 { return W.notes[i / 4u][i % 4u]; }         // 0-47, semitones from C2
+fn harmony(i: u32) -> f32 { return W.harmony[i / 4u][i % 4u]; }    // 0-11, C to B, held
+
 // a smooth, slowly changing flow that never bunches particles up (the curl of a potential)
 fn flow(p: vec2f, t: f32) -> vec2f {
   let a = p * .0016 + vec2f(t * .05, -t * .03);

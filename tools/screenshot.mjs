@@ -3,6 +3,7 @@
 //   npm run dev                                  # in another terminal
 //   node tools/screenshot.mjs "http://localhost:9110/?effect=aquarium" out.png 8
 //   node tools/screenshot.mjs URL out.png SECONDS '[{"x":0.3,"y":0.4,"radius":0.04,"role":1}]'
+// Add &music=file to hear reference/audio/test.m4a (muted), or &music=live for the local server.
 // The last argument places test circles (role: place in the effect's `roles`).
 import { spawn } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
@@ -11,7 +12,7 @@ import { tmpdir } from 'node:os';
 const [url, out, seconds = '8', circles] = process.argv.slice(2);
 if (!url || !out) { console.error('usage: node tools/screenshot.mjs URL OUT.png [SECONDS] [CIRCLES]'); process.exit(2); }
 const chrome = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-  ['--headless=new', '--no-first-run', `--user-data-dir=${mkdtempSync(`${tmpdir()}/shot-`)}`, '--remote-debugging-port=0', 'about:blank']);
+  ['--headless=new', '--no-first-run', '--autoplay-policy=no-user-gesture-required', '--mute-audio', `--user-data-dir=${mkdtempSync(`${tmpdir()}/shot-`)}`, '--remote-debugging-port=0', 'about:blank']);
 let errors = 0;
 try {
   const port = await new Promise(done => { let s = ''; chrome.stderr.on('data', d => { s += d; const m = s.match(/127\.0\.0\.1:(\d+)\/devtools/); if (m) done(m[1]); }); });
@@ -34,7 +35,7 @@ try {
   await send('Page.navigate', { url });
   if (circles) { await wait(800); await run(`localStorage.setItem('test points', ${JSON.stringify(circles)})`); await send('Page.navigate', { url }); }
   await wait(+seconds * 1000);
-  console.log((await run(`document.getElementById('hud')?.textContent ?? ''`)).split('\n').slice(0, 3).join('\n'));
+  console.log((await run(`document.getElementById('hud')?.textContent ?? ''`)).split('\n').slice(0, 4).join('\n'));
   writeFileSync(out, Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
 } finally { chrome.kill(); }
 process.exit(errors ? 1 : 0);

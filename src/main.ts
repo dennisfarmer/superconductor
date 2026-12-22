@@ -8,7 +8,11 @@ import type { Sighting } from './core/objects.ts';
 import { closeMenu, openMenu } from './core/menu.ts';
 import type { Item } from './core/menu.ts';
 import { TestPoints } from './core/points.ts';
-import { FakeMusic } from './core/signals.ts';
+import { AudioFile } from './music/audio-file.ts';
+import { MusicPanel } from './music/panel.ts';
+import { FakeMusic } from './music/signals.ts';
+import type { MusicSource } from './music/signals.ts';
+import { SuperConductor } from './music/superconductor.ts';
 import { EFFECTS } from './effects/index.ts';
 
 const options = new URLSearchParams(location.search);
@@ -16,7 +20,7 @@ const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as
 const canvas = el<HTMLCanvasElement>('view'), hud = el('hud'), panel = el('panel'), guide = el('guide');
 const stored = (key: string) => localStorage.getItem(key);
 const effect = EFFECTS.find(e => e.name === (options.get('effect') ?? stored('effect'))) ?? EFFECTS[0];
-const music = new FakeMusic(), objects = new Objects();
+const objects = new Objects();
 const tracking = new Tracking(objects, options.get('tracking') ?? 'ws://localhost:9100/ws/tracking');
 let demo = options.has('demo');
 
@@ -51,6 +55,22 @@ function drawGuide() {
   guide.append(text);
 }
 
+// ---- where the music comes from. Browsers only start sound after a click or a key, so it starts silent.
+const TEST_SONG = '/reference/audio/test.m4a';
+let music: MusicSource = new FakeMusic();
+const musicPanel = new MusicPanel(el('music'), () => music instanceof SuperConductor ? music : null);
+function listen(make: () => MusicSource) { music.stop(); music = make(); el('music').hidden = !(music instanceof SuperConductor); }
+const playMadeUp = () => listen(() => new FakeMusic());
+const playFile = () => listen(() => new AudioFile('audio file', fetch(TEST_SONG).then(r => {
+  if (!r.ok || r.headers.get('content-type')?.includes('html')) throw new Error(`no ${TEST_SONG}; drop an audio file on the page instead`);
+  return r.arrayBuffer();
+})));
+const playLive = () => { listen(() => new SuperConductor(options.get('server') ?? undefined)); musicPanel.sendAll(); };
+addEventListener('dragover', e => e.preventDefault());
+addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer?.files[0]; if (f) listen(() => new AudioFile(f.name, f.arrayBuffer())); });
+if (options.get('music') === 'file') playFile();
+if (options.get('music') === 'live') playLive();
+
 // ---- sliders
 for (const [name, p] of Object.entries(effect.params)) {
   const row = document.createElement('label'), slider = document.createElement('input'), value = document.createElement('span');
@@ -84,6 +104,11 @@ const fullScreen = () => void (document.fullscreenElement ? document.exitFullscr
 const backgroundMenu = (): Item[] => [
   { heading: 'effect' },
   ...EFFECTS.map((e, i) => ({ label: e.name, keys: String(i + 1), checked: e === effect, run: () => use(e.name) })),
+  { heading: 'music' },
+  { label: 'audio file (or drop one here)', keys: 'A', checked: music instanceof AudioFile, run: playFile },
+  { label: 'SuperConductor, live', keys: 'S', checked: music instanceof SuperConductor, run: playLive },
+  { label: 'made-up beat', keys: 'B', checked: music instanceof FakeMusic, run: playMadeUp },
+  { label: 'pause', keys: 'space', run: () => music.pause() },
   { heading: 'show' },
   { label: 'debug text', keys: 'T', checked: shown.text, run: () => show('text', !shown.text) },
   { label: 'circles', keys: 'R', checked: shown.circles, run: () => show('circles', !shown.circles) },
@@ -103,9 +128,13 @@ const backgroundMenu = (): Item[] => [
 const points = new TestPoints(el('points'), effect.roles, backgroundMenu);
 
 addEventListener('keydown', e => {
-  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement).matches('input:not([type=range])')) return;
   if (e.key === 'Escape') closeMenu();
   else if (e.key === 'm') { if (!closeMenu()) openMenu(innerWidth / 2 - 130, innerHeight / 4, backgroundMenu()); }
+  else if (e.key === 'a') playFile();
+  else if (e.key === 's') playLive();
+  else if (e.key === 'b') playMadeUp();
+  else if (e.key === ' ' && !captured) { e.preventDefault(); music.pause(); }
   else if (e.key === 'p') panel.hidden = !panel.hidden;
   else if (e.key === 't') show('text', !shown.text);
   else if (e.key === 'r') show('circles', !shown.circles);
@@ -145,7 +174,8 @@ async function start() {
       drawGuide();
       hud.textContent = `${effect.name}  ${size}  ${fps.toFixed(0)} fps
 GPU ${engine.gpuMs ? engine.gpuMs.toFixed(1) : '?'} ms (aim ${TARGET_MS}, limit ${LIMIT_MS})  quality ${(engine.quality * 100).toFixed(0)}%
-${music.name}  tracking ${tracking.connected ? `${tracking.rate.toFixed(0)}/s, ${tracking.raw.length} objects` : 'not connected'}${demo ? '  demo objects' : ''}
+${music.name}: ${music.status}
+tracking ${tracking.connected ? `${tracking.rate.toFixed(0)}/s, ${tracking.raw.length} objects` : 'not connected'}${demo ? '  demo objects' : ''}
 
 click         add a circle        r  circles on/off
 drag          move it             t  this text on/off
@@ -154,9 +184,10 @@ right-click   remove it, or       d  demo objects
               change its role     c  match camera to screen
 right-click   menu (or m)         f  full screen
  elsewhere                        backspace  remove all circles
+a  audio file    s  SuperConductor, live    b  made-up beat    space  pause
 ${EFFECTS.map((e, i) => `${i + 1}  ${e.name}`).join('     ')}`;
     }
-    engine.render(t, dt, music.read(t, dt), objects.visible());
+    engine.render(t, dt, music.read(dt), objects.visible());
   };
   requestAnimationFrame(frame);
 }

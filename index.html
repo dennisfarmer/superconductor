@@ -17,6 +17,9 @@
   #points.bare .point { border-color: transparent !important; }
   #points.bare .point::after { content: none; }
   #hud { text-shadow: 0 0 4px #000; color: #ddd; }
+  #music { position: fixed; right: 16px; bottom: 16px; display: grid; gap: 6px; background: #000b; padding: 10px; border-radius: 6px; color: #ccc; font: 14px ui-monospace, monospace; }
+  #music label { display: grid; grid-template-columns: 270px 150px 44px; gap: 8px; align-items: center; }
+  #music input:not([type]) { background: #ffffff14; border: 1px solid #ffffff28; border-radius: 4px; color: #eee; font: inherit; padding: 3px 6px; }
   #panel { background: #0009; padding: 10px; border-radius: 6px; }
   #menu { position: fixed; z-index: 1; min-width: 190px; padding: 6px; border-radius: 8px; background: #161a20f2; box-shadow: 0 4px 24px #000a; font: 15px system-ui, sans-serif; }
   #menu .row { display: flex; justify-content: space-between; gap: 28px; box-sizing: border-box; width: 100%; padding: 7px 10px; border: 0; border-radius: 5px; background: none; color: #eee; font: inherit; text-align: left; white-space: pre; }
@@ -29,6 +32,6 @@
 </style>
 <canvas id="view"></canvas>
 <div id="points"></div>
-<div id="hud"></div><div id="panel" hidden></div><div id="guide" hidden></div>
+<div id="hud"></div><div id="panel" hidden></div><div id="music" hidden></div><div id="guide" hidden></div>
 <script type="module" src="/src/main.ts"></script>
 </html>
