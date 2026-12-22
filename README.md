@@ -13,15 +13,80 @@ The display case: a Mac mini driving a 4K TV.
 
 | | |
 |---|---|
-| Chip | M5 Pro: 15-core CPU / 16-core GPU, or the 18-core / 20-core option (not confirmed which) |
+| Chip | M5 Pro: 15-core CPU, 16-core GPU |
 | Memory | 24 GB, shared by CPU and GPU |
 | Memory bandwidth | 307 GB/s |
 | Display output | 4K at 60 Hz and above over HDMI or Thunderbolt |
-| TV | 4K (3840x2160); model and refresh rate not recorded yet |
+| TV | Insignia NS-43F501NA26 (F50 series, Fire TV): 43" LED LCD, 3840x2160 at 60 Hz, HDR10 |
 
-Chip figures are from [Apple's specs](https://support.apple.com/en-us/128108).
+The Mac mini's chip, memory and core count are as Dennis reported them. Chip figures are from [Apple's specs](https://support.apple.com/en-us/128108).
 
 **Rendering budget (an estimate, not measured):** a full-screen pass that reads and writes one
 16-bit float RGBA texture at 4K60 moves about 8 GB/s. Plan on roughly 15-25 such passes per
 frame (120-200 GB/s), leaving the rest for everything else. Run heavy effects
 (raymarching, fluids, wide blurs) at 1080p or 1440p and upscale.
+
+**Development machine:** MacBook Pro (Mac15,6), M3 Pro with 12-core CPU and 18-core GPU, 18 GB
+memory, macOS 27.4, Chrome 159. Performance has to be measured on the Mac mini, not here.
+
+## Display setup
+
+Checked on 2026-12-22 with a MacBook Pro (M3 Pro) on its HDMI port, not yet with the Mac mini.
+
+- **Use the TV's HDMI 1, with its HDMI input mode set to 2.0.** Before that change the TV only
+  offered 4K at 24, 25 and 30 Hz. The mode may be per port, so another port may need it too.
+  After changing it, unplug and reconnect the cable so the Mac reads the TV again.
+- **Check:** the TV's info banner should say `UHD 2160p 60Hz`. On the Mac, it's in System
+  Settings > Displays > INSIGNIA-TV > Refresh Rate.
+- **If it drops back to 30 Hz:** check the input mode, then bypass the adapter in the display
+  case. A replacement needs to be HDMI 2.0 (18 Gbps, 4K60 4:4:4) or better.
+
+What the TV reports with that mode on:
+
+| | |
+|---|---|
+| Mode in use | 3840x2160 at 60 Hz, looks like 1920x1080 (2x) |
+| HDMI | 2.0, 600 MHz maximum (340 MHz before the change) |
+| HDR signals | HDR10 and HLG, BT.2020; peak brightness not reported |
+| Variable refresh rate | Lists a 48 Hz minimum and automatic low-latency mode (ALLM); neither tested |
+| Audio over HDMI | 8 channels, 48 kHz |
+| Image size | 938 x 528 mm |
+
+**HDR:** the TV accepts 4K60 HDR, but it hasn't been tried. At 4K60, HDMI 2.0 has no room for
+10-bit RGB, so HDR uses reduced colour resolution (4:2:2 or 4:2:0). The plan is SDR.
+
+The TV's raw EDID with the 2.0 mode on, to compare against if something changes:
+
+```
+00ffffffffffff00085930000100000014230103815e35780ecf74a3574cb023
+09484cafcf0081c08100810f814081809500b300010108e80030f2705a80b058
+8a00ad113200001e023a801871382d40582c4500ad113200001e000000fc0049
+4e5349474e49412d54560a20000000fd003b461f8c3c000a202020202020018e
+02035af250615f5d66646210222005043e3c020106350f7f0715075057040067
+04003d07c05f7e075f7e0183010000e200ffe305ff016e030c002000f8442000
+80010203046ad85dc40178800f023000e3060f01e50f09000000011d007251d0
+1e206e285500ad113200001e662150b051001b3040703600ad113200001e0014
+```
+
+Still to check: overscan, motion smoothing and sharpening off, a PC or Game picture mode, sleep
+timer and screensaver off, and that the TV returns to HDMI 1 after a power cut.
+
+## Design (proposed, nothing built)
+
+WebGPU + TypeScript, full screen in a browser, at 4K60 in SDR.
+
+1. **Inputs:** one `signals` object (level, bands, onset, beat phase, hands, objects) with
+   smoothing and attack/decay envelopes. Browsers can't receive OSC, so the sound features are
+   computed from the audio stream, or come through an OSC-to-WebSocket bridge.
+2. **Render graph:** passes declared in code, each with its own resolution scale and optional
+   feedback from the previous frame.
+3. **Building blocks:** shader pass, GPU particles, instanced shapes, bloom, blend, webcam.
+4. **Scenes:** one hot-reloaded file per visualizer, with crossfades.
+5. **Running unattended:** start on boot, full screen, reconnect when the server drops, and an
+   idle scene when no music is playing.
+
+**First step:** a 4K test scene with live audio, feedback, particles, bloom, a frame-time
+readout and an adjustable audio/visual offset, measured on the Mac mini.
+
+**Open:** whether the Mac mini plays the music or only follows it, whether the display case has
+a camera, and how far ahead of playback the audio stream arrives.
