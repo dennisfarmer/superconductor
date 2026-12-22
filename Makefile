@@ -2,11 +2,13 @@
 # also works from a checkout of only the server branch (e.g. on Lighthouse).
 #
 #   make setup        install the env and download any missing weights.
-#                     macOS: sc_env and mrt2_small. lh2300: .venv and both JAX checkpoints.
+#                     macOS: sc_env and mrt2_small, plus mrt2_base on the display case
+#                     Mac mini. lh2300: .venv and both JAX checkpoints.
 #                     This always runs the installer. `make server` skips it when
 #                     .cache/setup-stamp still matches.
 #   make env          build / update the sc_env conda env from environment_macbook.yml (the laptop, MLX)
 #   make server       listen on port 9000: mrt2_small (MLX) on the laptop,
+#                     mrt2_base (MLX) on the display case Mac mini (M5 Pro),
 #                     mrt2_base (JAX) on Linux, e.g. a Lighthouse GPU node.
 #                     Runs `make setup` when the environment is not already there.
 #   make server BACKEND=mlx MODEL=mrt2_base   override the defaults
@@ -34,13 +36,25 @@ IN_ENV := PATH="$(ENV_PREFIX)/bin:$$PATH" CONDA_PREFIX="$(ENV_PREFIX)"
 else ifneq ($(wildcard $(VENV_PY)),)
 IN_ENV := PATH="$(CURDIR)/.venv/bin:$$PATH"
 endif
-# defaults: mrt2_base on JAX on Linux (Lighthouse), mrt2_small on MLX otherwise (the laptop)
+# The display case Mac is a Mac mini with an M5 Pro. The chip is checked first because
+# system_profiler takes a moment, and other Macs can skip it.
+ifeq ($(shell uname -s),Darwin)
+MAC_CHIP := $(shell sysctl -n machdep.cpu.brand_string)
+ifeq ($(MAC_CHIP),Apple M5 Pro)
+MAC_NAME := $(shell system_profiler SPHardwareDataType | sed -n 's/^ *Model Name: //p')
+ifeq ($(MAC_NAME),Mac mini)
+DISPLAY_CASE_MAC := 1
+endif
+endif
+endif
+# defaults: mrt2_base on JAX on Linux (Lighthouse), mrt2_base on MLX on the display case
+# Mac mini, mrt2_small on MLX otherwise (the laptop)
 ifeq ($(shell uname -s),Linux)
 BACKEND ?= jax
 MODEL ?= mrt2_base
 else
 BACKEND ?= mlx
-MODEL ?= mrt2_small
+MODEL ?= $(if $(DISPLAY_CASE_MAC),mrt2_base,mrt2_small)
 endif
 # magenta_rt looks for weights in $MAGENTA_HOME (default ~/Documents/Magenta).
 # On Lighthouse (jax) they live on shared scratch; exported so both `make setup`
@@ -64,9 +78,10 @@ SINGULARITY_SETUP := /scratch/aimusic_project_root/aimusic_project/shared_data/.
 
 # Where `mrt` writes. JAX uses $MAGENTA_HOME; MLX uses the default under $HOME.
 WEIGHTS_ROOT := $(if $(MAGENTA_HOME),$(MAGENTA_HOME),$(HOME)/Documents/Magenta)/magenta-rt-v2
-# macOS runs mrt2_small. The base MLX weights are large and usually unused there.
+# macOS runs mrt2_small, so the large base MLX weights are skipped, except on the display
+# case Mac mini, which runs mrt2_base.
 ifeq ($(shell uname -s),Darwin)
-MLX_MODELS := mrt2_small
+MLX_MODELS := $(if $(DISPLAY_CASE_MAC),mrt2_base) mrt2_small
 else
 MLX_MODELS := mrt2_base mrt2_small
 endif
@@ -96,7 +111,8 @@ env:
 	conda run -n $(ENV_NAME) python -m pip install --no-deps "magenta-rt[mlx]==2.0.3" "recurrentgemma==1.0.1"
 
 # Laptop: sc_env, if it is not there yet. lh2300: .venv and requirements_lighthouse.txt.
-# Then the shared resources and the models this machine runs. macOS skips mrt2_base.
+# Then the shared resources and the models this machine runs. macOS skips mrt2_base,
+# except on the display case Mac mini.
 # Files that are already on disk are left alone. `make setup` always runs this.
 # `make server` calls ensure-setup, which stops after a few file tests when the stamp matches.
 SETUP_STAMP := $(CURDIR)/.cache/setup-stamp
