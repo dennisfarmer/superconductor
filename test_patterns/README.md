@@ -49,6 +49,7 @@ show it.
 |---|---|
 | 2026-12-22 | Dennis confirmed the glass causes the depth, and likes how the patterns look in the case |
 | 2026-12-22 | Pattern 2: the copy is roughly 25 mm (about 100 px) from the line, seen from roughly eye level with the display. Distance and sideways angle not recorded |
+| 2026-12-22 | Pattern 3: the copy disappears on the 50% grey background, so it was still visible at 25% |
 
 Still to record: pattern 6 readings, including from standing high above the display, which
-probably needs its own adjustment; the best line thickness, and the grey where the copy disappears.
+probably needs its own adjustment; and the best line thickness.
