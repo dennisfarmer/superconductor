@@ -34,7 +34,7 @@
 #   make atlas        SuperConductor Atlas (../superconductor_atlas, its make atlas): engine as the
 #                     running client's note / drum source, page on http://localhost:9103; stop it
 #                     with make -C ../superconductor_atlas stop
-#   make worktrees    server, atlas, playback and touchdesigner into the sibling folders.
+#   make worktrees    server, atlas, playback, touchdesigner and graphics into the sibling folders.
 #                     describe, conducting and midi live in this checkout.
 #   make conduct      conducting page (superconductor_client/conducting/): browser
 #                     hand tracking sets the MRT2 server's tempo, page on http://localhost:9102;
@@ -106,6 +106,7 @@ CONDUCTING_DIR := ../superconductor_conducting
 CONDUCT_DIR := superconductor_client/conducting
 PLAYBACK_DIR := ../superconductor_playback
 TOUCHDESIGNER_DIR := ../superconductor_touchdesigner
+GRAPHICS_DIR := ../superconductor_graphics
 # Release tags move when someone runs Actions → release. Dev tags move on
 # `make image-push` from a laptop. `make sif` / `make sif-dev` pull those.
 IMAGE_RELEASE ?= ghcr.io/dennisfarmer/superconductor_client:client
@@ -210,6 +211,7 @@ worktrees:
 	@test -e $(CONDUCTING_DIR) || git worktree add $(CONDUCTING_DIR) tempo-live-conductor
 	@test -e $(PLAYBACK_DIR) || git worktree add $(PLAYBACK_DIR) playback
 	@test -e $(TOUCHDESIGNER_DIR) || git worktree add $(TOUCHDESIGNER_DIR) touchdesigner
+	@test -e $(GRAPHICS_DIR) || git worktree add $(GRAPHICS_DIR) graphics
 	@git config push.default upstream
 	@git worktree list
 
