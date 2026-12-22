@@ -1,0 +1,98 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Glass depth test</title>
+<!-- Does the display case's glass add offset copies of bright shapes? Show this full screen on
+     the TV and move your head from side to side.
+     Keys: 1-5 or left/right change the pattern, H hides the caption, F toggles full screen.
+     Add #3 to the address to start on pattern 3. Sizes are in pixels of the 3840x2160 TV. -->
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; cursor: none; }
+  canvas { display: block; width: 100vw; height: 100vh; object-fit: contain; }
+</style>
+<canvas id="c" width="3840" height="2160"></canvas>
+<script>
+const W = 3840, H = 2160, MM = W / 938;  // the TV reports a 938 mm wide image
+const g = document.getElementById('c').getContext('2d');
+let page = Math.min(5, Math.max(1, +location.hash.slice(1) || 1)), caption = true;
+
+function label(text, x, y, size = 44, color = '#777', align = 'center') {
+  g.fillStyle = color; g.textAlign = align;
+  g.font = `${size}px -apple-system, sans-serif`;
+  g.fillText(text, x, y);
+}
+function line(x0, y0, x1, y1, w, color = '#fff') {
+  g.strokeStyle = color; g.lineWidth = w;
+  g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+}
+function dot(x, y, r, color = '#fff') {
+  g.fillStyle = color; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+}
+
+const pages = {
+  1: ['Thickness: which lines and dots show a second copy?', () => {
+    [2, 4, 8, 16, 32, 64].forEach((w, i) => {
+      const x = 420 + i * 600;
+      line(x, 260, x, 1180, w);
+      dot(x, 1500, w / 2);
+      label(`${w} px`, x, 1780);
+    });
+  }],
+  2: ['Distance: how many mm from the bright line is its copy?', () => {
+    const x0 = W / 2;
+    for (let mm = -200; mm <= 200; mm += 5) {
+      const x = x0 + mm * MM, big = mm % 50 === 0, mid = mm % 10 === 0;
+      if (mm) line(x, 1350, x, 1350 + (big ? 130 : mid ? 85 : 45), 3, '#555');
+      if (big) label(Math.abs(mm), x, 1560, 56);
+    }
+    line(x0, 300, x0, 1320, 8);
+  }],
+  3: ['Background: where does the copy disappear?', () => {
+    [0, 16, 32, 64, 128].forEach((v, i) => {
+      const w = W / 5, x = i * w;
+      g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(x, 0, w + 1, 1800);
+      line(x + w / 2, 260, x + w / 2, 1150, 8);
+      dot(x + w / 2, 1400, 28);
+      label(`${Math.round(v / 2.55)}%`, x + w / 2, 1700, 44, v > 100 ? '#000' : '#888');
+    });
+  }],
+  4: ['Colour and brightness: which copies are easiest to see?', () => {
+    ['#ffffff', '#808080', '#404040', '#ff3030', '#30ff60', '#4060ff', '#b080ff'].forEach((c, i) => {
+      const x = 360 + i * 520;
+      line(x, 260, x, 1150, 8, c);
+      dot(x, 1400, 40, c);
+      label(['white', '50%', '25%', 'red', 'green', 'blue', 'violet'][i], x, 1700);
+    });
+  }],
+  5: ['Movement: does the copy move with the shape, or seem to float?', t => {
+    for (let i = 0; i < 4; i++) {
+      g.strokeStyle = ['#8090ff', '#b0a0ff', '#ffffff', '#80c0ff'][i];
+      g.lineWidth = 6; g.beginPath();
+      for (let x = 0; x <= W; x += 16) {
+        const y = 480 + i * 340 + 170 * Math.sin(x / 620 + i * 0.9 + t * (0.25 + i * 0.06));
+        x ? g.lineTo(x, y) : g.moveTo(x, y);
+      }
+      g.stroke();
+    }
+    dot(W / 2 + 1300 * Math.sin(t * 0.4), 1720, 36);
+  }],
+};
+
+function draw(ms) {
+  g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+  pages[page][1](ms / 1000);
+  if (caption) {
+    label(`${page}/5   ${pages[page][0]}`, W / 2, 1960, 60, '#999');
+    label('Move your head from side to side.   1-5: pattern   H: hide this text', W / 2, 2050, 40, '#555');
+  }
+}
+function frame(ms) { draw(ms); requestAnimationFrame(frame); }
+requestAnimationFrame(frame);
+
+addEventListener('keydown', e => {
+  if (e.key >= '1' && e.key <= '5') page = +e.key;
+  else if (e.key === 'ArrowRight') page = page % 5 + 1;
+  else if (e.key === 'ArrowLeft') page = (page + 3) % 5 + 1;
+  else if (e.key === 'h') caption = !caption;
+  else if (e.key === 'f') document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+});
+</script>

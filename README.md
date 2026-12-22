@@ -36,6 +36,9 @@ Checked on 2026-12-22 with a MacBook Pro (M3 Pro) on its HDMI port, not yet with
 - **Use the TV's HDMI 1, with its HDMI input mode set to 2.0.** Before that change the TV only
   offered 4K at 24, 25 and 30 Hz. The mode may be per port, so another port may need it too.
   After changing it, unplug and reconnect the cable so the Mac reads the TV again.
+  On the TV, with HDMI 1 showing, the setting is in the quick menu (the one listing Inputs,
+  Sleep Timer, Picture, Sound):
+  **Picture > Advanced Settings > HDMI Input Mode > (press enter again) > Mode 2 (2.0)**
 - **Check:** the TV's info banner should say `UHD 2160p 60Hz`. On the Mac, it's in System
   Settings > Displays > INSIGNIA-TV > Refresh Rate.
 - **If it drops back to 30 Hz:** check the input mode, then bypass the adapter in the display
@@ -70,6 +73,37 @@ The TV's raw EDID with the 2.0 mode on, to compare against if something changes:
 
 Still to check: overscan, motion smoothing and sharpening off, a PC or Game picture mode, sleep
 timer and screensaver off, and that the TV returns to HDMI 1 after a power cut.
+
+## Visual reference: depth
+
+Dennis likes how the macOS wallpaper seems to have real depth inside the display case, and may
+want that look. It's the dark Golden Gate graphic wallpaper, a slow 120 s video (4480x3088,
+240 fps, 10-bit HEVC, Display P3). Local copies are in `reference/`, which git ignores because
+it's Apple's artwork: use it as a reference and don't ship it. On another Mac, the original is
+`~/Library/Application Support/com.apple.wallpaper/aerials/videos/C6AECFD2-A365-4504-9E2C-F86343F9421F.mov`,
+if that wallpaper has been downloaded there.
+
+**Cause: the display case's thick glass** (Dennis confirmed it with the test pages on 2026-12-22). Light from
+the screen reflects between the glass and the screen, adding faint, offset copies of bright
+shapes that seem to sit at another depth and shift as the viewer moves. Photos of the TV show
+such a copy beside white text. What that should mean for the visuals:
+
+- bright, thin shapes on a dark background should show it best; bright backgrounds would hide it
+- small text will look doubled, so keep text large or dimmer
+- it can only be judged in the case, not on a laptop or in a screenshot
+
+**Test pages, keep these:** `test_patterns/glass_depth.html`, full screen on the TV. Keys 1-5
+switch between thickness, distance in mm, background grey, colour and moving curves. Dennis
+likes how they look in the case, so they're also a starting point for scenes. Not recorded yet:
+how far the copy sits from the line, the best line thickness, and the grey where it disappears.
+
+What the wallpaper itself contributes, to recreate in a shader:
+
+- a few large overlapping curved sheets, each hiding part of the one behind
+- a thin bright line along each sheet's edge, with a second, fainter edge that reads as thickness
+- wide soft shadows falling from each edge onto the sheet behind
+- dark, low-contrast blue and violet, with broad soft light
+- very slow movement, with the sheets shifting separately
 
 ## Design (proposed, nothing built)
 
