@@ -92,10 +92,9 @@ such a copy beside white text. What that should mean for the visuals:
 - small text will look doubled, so keep text large or dimmer
 - it can only be judged in the case, not on a laptop or in a screenshot
 
-**Test pages, keep these:** `test_patterns/glass_depth.html`, full screen on the TV. Keys 1-5
-switch between thickness, distance in mm, background grey, colour and moving curves. Dennis
-likes how they look in the case, so they're also a starting point for scenes. Not recorded yet:
-how far the copy sits from the line, the best line thickness, and the grey where it disappears.
+**Test pages, keep these:** `test_patterns/glass_depth.html`, five patterns to show full screen
+on the TV. `test_patterns/README.md` describes each one, how to open it, and the results so far.
+Dennis likes how they look in the case, so they're also a starting point for scenes.
 
 What the wallpaper itself contributes, to recreate in a shader:
 
