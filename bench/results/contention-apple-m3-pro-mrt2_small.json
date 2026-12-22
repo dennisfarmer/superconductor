@@ -1,0 +1,102 @@
+{
+ "chip": "Apple M3 Pro",
+ "gpu_cores": 18,
+ "memory_gb": 18,
+ "macos": "27.4",
+ "power": "Now drawing from 'Battery Power'",
+ "model": "mrt2_small",
+ "date": "2026-12-22 17:50",
+ "rows": [
+  {
+   "api": "metal",
+   "passes": 2,
+   "alone": {
+    "gpu": 2.43,
+    "done": 6.27,
+    "p99": 7.44,
+    "late": 0.0
+   },
+   "both": {
+    "gpu": 1.9,
+    "done": 5.37,
+    "p99": 6.89,
+    "late": 0.0042
+   },
+   "model": {
+    "ms": 19.28,
+    "worst": 19.47,
+    "gaps": 0,
+    "blocks": 13
+   }
+  },
+  {
+   "api": "webgpu",
+   "passes": 2,
+   "alone": {
+    "done": 5.033333321412556,
+    "p99": 8.599999964237213,
+    "late": 0.005555555555555556
+   },
+   "both": {
+    "done": 3.800000011920929,
+    "p99": 5.399999976158142,
+    "late": 0
+   },
+   "model": {
+    "ms": 18.76,
+    "worst": 22.34,
+    "gaps": 0,
+    "blocks": 14
+   }
+  },
+  {
+   "api": "metal",
+   "passes": 8,
+   "alone": {
+    "gpu": 7.18,
+    "done": 10.99,
+    "p99": 12.11,
+    "late": 0.0
+   },
+   "both": {
+    "gpu": 7.49,
+    "done": 11.05,
+    "p99": 12.43,
+    "late": 0.0
+   },
+   "model": {
+    "ms": 25.18,
+    "worst": 26.13,
+    "gaps": 0,
+    "blocks": 13
+   }
+  },
+  {
+   "api": "webgpu",
+   "passes": 8,
+   "alone": {
+    "done": 10.033333381016973,
+    "p99": 14.233333369096272,
+    "late": 0.005555555555555556
+   },
+   "both": {
+    "done": 9.199999988079071,
+    "p99": 11.066666702429416,
+    "late": 0
+   },
+   "model": {
+    "ms": 25.035,
+    "worst": 32.17,
+    "gaps": 0,
+    "blocks": 14
+   }
+  }
+ ],
+ "model_alone": {
+  "ms": 18.045,
+  "worst": 19.28,
+  "gaps": 1,
+  "blocks": 22
+ },
+ "swap": "total = 2048.00M  used = 1446.88M  free = 601.12M  (encrypted)"
+}

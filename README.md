@@ -21,10 +21,15 @@ The display case: a Mac mini driving a 4K TV.
 
 The Mac mini's chip, memory and core count are as Dennis reported them. Chip figures are from [Apple's specs](https://support.apple.com/en-us/128108).
 
-**Rendering budget (an estimate, not measured):** a full-screen pass that reads and writes one
-16-bit float RGBA texture at 4K60 moves about 8 GB/s. Plan on roughly 15-25 such passes per
-frame (120-200 GB/s), leaving the rest for everything else. Run heavy effects
-(raymarching, fluids, wide blurs) at 1080p or 1440p and upscale.
+**The Mac mini also runs the music model (`mrt2_base`) at the same time,** on the same GPU and
+memory bandwidth. That sets the rendering budget:
+
+- Measured on the M3 Pro: the model alone takes 45 ms per 40 ms frame, and graphics add to that
+  almost one for one. Six 4K passes per frame made it 61-62 ms while the picture stayed smooth.
+- Estimate for the M5 Pro, scaling by memory bandwidth: about 22 ms alone, leaving 18 ms in every
+  40 for graphics. Keeping about half of that spare gives **about 4 ms of GPU time per frame at 60 fps**.
+- **Not measured on the Mac mini yet.** Run `python3 bench/contention.py` there (`bench/README.md`)
+  before relying on this.
 
 **Development machine:** MacBook Pro (Mac15,6), M3 Pro with 12-core CPU and 18-core GPU, 18 GB
 memory, macOS 27.4, Chrome 159. Performance has to be measured on the Mac mini, not here.
@@ -108,22 +113,31 @@ What the wallpaper itself contributes, to recreate in a shader:
 - dark, low-contrast blue and violet, with broad soft light
 - very slow movement, with the sheets shifting separately
 
-## Design (proposed, nothing built)
+## Design
 
-WebGPU + TypeScript, full screen in a browser, at 4K60 in SDR.
+No library code yet. These decisions come from the measurements in `bench/README.md`.
 
-1. **Inputs:** one `signals` object (level, bands, onset, beat phase, hands, objects) with
-   smoothing and attack/decay envelopes. Browsers can't receive OSC, so the sound features are
-   computed from the audio stream, or come through an OSC-to-WebSocket bridge.
-2. **Render graph:** passes declared in code, each with its own resolution scale and optional
-   feedback from the previous frame.
-3. **Building blocks:** shader pass, GPU particles, instanced shapes, bloom, blend, webcam.
-4. **Scenes:** one hot-reloaded file per visualizer, with crossfades.
-5. **Running unattended:** start on boot, full screen, reconnect when the server drops, and an
-   idle scene when no music is playing.
+| Decision | Evidence |
+|---|---|
+| **Music comes first.** Every effect has a GPU time budget, and the renderer lowers resolution, then frame rate, when the model slows down | The model loses time to graphics before any frame is late |
+| **WebGPU with WGSL**, not Metal | Same compute and quad speed; full-screen passes and pixel particles 8-22% slower; same effect on the model. It gives instant reload and runs in the pages we already have |
+| **State lives in GPU buffers** and compute shaders update it; the CPU only sends forces | 4M particles move in 1 ms |
+| **Particles are added into a buffer as pixels.** Quads only for a few large sprites | 2.6x faster at 1M, 5.8x at 4M |
+| **Few passes, each doing more** | A 9-tap blur costs the same as a plain copy: memory is the limit, not maths |
+| **rg11b10f for colour**, rgba16f only where alpha or negative values are needed | Half the cost |
+| **Simulate and blur at 1080p or 1440p**, draw thin bright lines at 4K | Cost follows pixel count |
+| **Bulk sand is a grid**, updated in 2x2 blocks that shift every step | 0.05 ms at 1080p, and no grain is lost |
+| **Colliding grains are for small counts**, about 16k | Deep piles of 64k and more collapsed in the first solver |
+| **Physics uses a fixed time step** with small substeps | [Small Steps in Physics Simulation](https://diglib.eg.org/handle/10.1145/3309486-3340247) |
 
-**First step:** a 4K test scene with live audio, feedback, particles, bloom, a frame-time
-readout and an adjustable audio/visual offset, measured on the Mac mini.
+**Every effect has the same four parts:** `setup` (buffers), `map` (music to forces), `step`
+(physics on the GPU, fixed time step) and `draw`. Physics never reads the audio, only forces, so
+the music mapping can change without touching the simulation. Shared blocks: particles, forces,
+neighbour grid, fields, glow.
 
-**Open:** whether the Mac mini plays the music or only follows it, whether the display case has
-a camera, and how far ahead of playback the audio stream arrives.
+**Audio:** the SuperConductor Playback app plays the music and sends its measurements as OSC. A
+small bridge passes them to the page over a WebSocket, because browsers can't receive OSC. The
+music keeps playing while visuals reload.
+
+**Running unattended:** start on boot, full screen, reconnect when the server drops, and an idle
+scene when no music is playing.

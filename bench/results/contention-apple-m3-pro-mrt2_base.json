@@ -1,0 +1,144 @@
+{
+ "chip": "Apple M3 Pro",
+ "gpu_cores": 18,
+ "memory_gb": 18,
+ "macos": "27.4",
+ "power": "Now drawing from 'Battery Power'",
+ "model": "mrt2_base",
+ "date": "2026-12-22 17:51",
+ "rows": [
+  {
+   "api": "metal",
+   "passes": 2,
+   "alone": {
+    "gpu": 2.47,
+    "done": 6.24,
+    "p99": 7.58,
+    "late": 0.0
+   },
+   "both": {
+    "gpu": 2.49,
+    "done": 5.67,
+    "p99": 7.83,
+    "late": 0.0
+   },
+   "model": {
+    "ms": 49.61,
+    "worst": 51.97,
+    "gaps": 15,
+    "blocks": 15
+   }
+  },
+  {
+   "api": "webgpu",
+   "passes": 2,
+   "alone": {
+    "done": 5.033333321412329,
+    "p99": 6.833333333333485,
+    "late": 0
+   },
+   "both": {
+    "done": 4.199999988079071,
+    "p99": 6.166666666666515,
+    "late": 0
+   },
+   "model": {
+    "ms": 49.76,
+    "worst": 53.62,
+    "gaps": 15,
+    "blocks": 15
+   }
+  },
+  {
+   "api": "metal",
+   "passes": 6,
+   "alone": {
+    "gpu": 5.93,
+    "done": 9.97,
+    "p99": 11.07,
+    "late": 0.0
+   },
+   "both": {
+    "gpu": 6.7,
+    "done": 10.17,
+    "p99": 15.61,
+    "late": 0.0
+   },
+   "model": {
+    "ms": 61.269999999999996,
+    "worst": 64.08,
+    "gaps": 12,
+    "blocks": 12
+   }
+  },
+  {
+   "api": "webgpu",
+   "passes": 6,
+   "alone": {
+    "done": 8.733333369096044,
+    "p99": 10.300000011920929,
+    "late": 0
+   },
+   "both": {
+    "done": 9,
+    "p99": 14.066666702429757,
+    "late": 0
+   },
+   "model": {
+    "ms": 61.96,
+    "worst": 71.84,
+    "gaps": 11,
+    "blocks": 11
+   }
+  },
+  {
+   "api": "metal",
+   "passes": 12,
+   "alone": {
+    "gpu": 10.3,
+    "done": 13.81,
+    "p99": 15.78,
+    "late": 0.0
+   },
+   "both": {
+    "gpu": 16.65,
+    "done": 19.82,
+    "p99": 28.73,
+    "late": 0.67
+   },
+   "model": {
+    "ms": 94.12,
+    "worst": 95.13,
+    "gaps": 8,
+    "blocks": 8
+   }
+  },
+  {
+   "api": "webgpu",
+   "passes": 12,
+   "alone": {
+    "done": 12.800000011920929,
+    "p99": 14.266666630903956,
+    "late": 0.005555555555555556
+   },
+   "both": {
+    "done": 19.366666654745586,
+    "p99": 28.86666665474604,
+    "late": 0.64
+   },
+   "model": {
+    "ms": 96.13,
+    "worst": 109.81,
+    "gaps": 8,
+    "blocks": 8
+   }
+  }
+ ],
+ "model_alone": {
+  "ms": 45.085,
+  "worst": 47.87,
+  "gaps": 22,
+  "blocks": 22
+ },
+ "swap": "total = 3072.00M  used = 1901.06M  free = 1170.94M  (encrypted)"
+}

@@ -1,0 +1,51 @@
+# Benchmarks
+
+The numbers behind the design decisions in the main README.
+
+## On the Mac mini: how much graphics fits beside the model
+
+```bash
+# once: superconductor_server's environment, then the base weights (2.8 GB)
+make -C ../superconductor_server setup
+"$(conda info --base)/envs/sc_env/bin/mrt" models download mrt2_base
+
+# about a minute; quit other apps and stop the music server first
+python3 bench/contention.py
+```
+
+It runs the graphics load alone, `mrt2_base` alone (paced like the server: 5-frame blocks, 3
+ahead), then both, in native Metal and in WebGPU, and saves `bench/results/*.json`. Needs Xcode's
+command line tools and Google Chrome. **The model has to stay under 40 ms per frame with 0 gaps.**
+
+## Results: MacBook Pro M3 Pro (18 GPU cores, 150 GB/s), on battery, 2026-12-22
+
+`mrt2_base` with graphics at 60 fps. A "pass" reads and writes one 4K rgba16f texture.
+
+| Load | Model, ms per 40 ms frame | Graphics frames late |
+|---|---|---|
+| Model alone | 45.1 (already too slow on this chip) | |
+| + 2 passes | 49.6 Metal, 49.8 WebGPU | 0%, 0% |
+| + 6 passes | 61.3 Metal, 62.0 WebGPU | 0%, 0% |
+| + 12 passes | 94.1 Metal, 96.1 WebGPU | 67%, 64% |
+
+At 6 passes the picture is still perfect while the music has slowed by a third. The model gives
+way to the graphics, so smooth visuals don't show that the music is safe.
+
+Building blocks, graphics alone, ms (`node bench/run.mjs`, and `swift -O bench/bench.swift`):
+
+| Work at 3840x2160 | WebGPU | Metal |
+|---|---|---|
+| Move 1M / 4M particles | 0.27 / 1.04 | 0.25 / 1.01 |
+| Draw 1M / 4M particles as 3 px blended quads | 6.05 / 32.0 | 5.92 / 31.6 |
+| Draw 1M / 4M particles as pixels, atomic add, 1 channel | 2.13 / 5.50 | 1.76 / 5.10 |
+| The same, 3 channels | 3.52 / 7.61 | |
+| Full-screen pass, rgba16f | 1.05 | 0.86 |
+| Full-screen pass, rg11b10f | 0.49 | |
+| Full-screen pass, rgba16f, 9-tap blur | 1.05 | |
+| Bloom, 6 levels down and up | 1.59 | |
+| Grid sand, one step, 1920x1080 / 3840x2160 | 0.05 / 0.36 | |
+| Colliding grains, 4 substeps, 16k | 0.15 | |
+
+- Grid sand kept every grain (829,553 and 3,318,542 before and after).
+- Colliding grains held up at 16k (0 missed). At 64k and 128k the deep piles crushed and grains
+  were lost, so those timings don't count and are left out.
