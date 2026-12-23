@@ -7,15 +7,15 @@ export class Overview<T extends { name: string }> {
   private pages: Page<T>[];
   private choose: (effect: T) => void;
 
-  constructor(root: HTMLElement, pages: Page<T>[], choose: (effect: T) => void) { this.root = root; this.pages = pages; this.choose = choose; }
+  constructor(root: HTMLElement, pages: Page<T>[], choose: (effect: T) => void) { this.root = root; this.pages = pages; this.choose = choose; addEventListener('resize', () => this.fit()); }
 
   get open() { return !this.root.hidden; }
 
   toggle(current: T, on = !this.open) {
     this.root.hidden = !on;
     if (!on) { this.root.replaceChildren(); return; }
-    this.root.replaceChildren(...this.pages.flatMap(page => {
-      const heading = document.createElement('h2'), grid = document.createElement('div');
+    this.root.replaceChildren(...this.pages.map(page => {
+      const group = document.createElement('section'), heading = document.createElement('h2'), grid = document.createElement('div');
       heading.textContent = page.name;
       grid.className = 'grid';
       grid.append(...page.effects.map((effect, i) => {
@@ -28,8 +28,18 @@ export class Overview<T extends { name: string }> {
         card.onclick = () => { this.toggle(current, false); this.choose(effect); };
         return card;
       }));
-      return [heading, grid];
+      group.append(heading, grid);
+      return group;
     }));
-    this.root.scrollTop = 0;
+    this.fit();
+  }
+
+  /** The largest cards with which everything is on the screen at once. */
+  private fit() {
+    if (!this.open) return;
+    for (let wide = 460; wide >= 80; wide -= 4) {
+      this.root.style.setProperty('--card', `${wide}px`);
+      if (this.root.scrollHeight <= this.root.clientHeight) return;
+    }
   }
 }

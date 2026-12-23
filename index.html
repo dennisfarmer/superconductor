@@ -28,16 +28,16 @@
   #player { position: fixed; left: 50%; bottom: 16px; translate: -50% 0; width: min(760px, 60vw); display: grid; grid-template-columns: 44px 1fr auto; gap: 12px; align-items: center; padding: 8px 14px; border-radius: 8px; background: #000b; color: #ccc; font: 14px ui-monospace, monospace; }
   #player button { height: 30px; border: 0; border-radius: 6px; background: #ffffff1c; color: #eee; font-size: 13px; }
   #player input { width: 100%; }
-  #overview { position: fixed; inset: 0; overflow-y: auto; padding: 28px 36px 48px; background: #050506f2; color: #ddd; font: 15px ui-monospace, monospace; }
-  #overview h2 { margin: 22px 0 10px; color: #8a94a3; font: inherit; }
-  #overview h2:first-child { margin-top: 0; }
-  #overview .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
-  #overview button { display: grid; grid-template-columns: 1fr auto; gap: 8px 10px; padding: 0 0 9px; border: 2px solid transparent; border-radius: 8px; background: #15161a; color: inherit; font: inherit; text-align: left; overflow: hidden; cursor: pointer; }
+  #overview { position: fixed; inset: 0; overflow-y: auto; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 12px 26px; padding: 14px; background: #050506f2; color: #ddd; font: 13px ui-monospace, monospace; }
+  #overview[hidden] { display: none; }
+  #overview h2 { margin: 0 0 5px; color: #8a94a3; font: inherit; }
+  #overview .grid { display: flex; flex-wrap: wrap; gap: 8px; }
+  #overview button { width: var(--card); display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; padding: 0 0 5px; border: 2px solid transparent; border-radius: 6px; background: #15161a; color: inherit; font: inherit; text-align: left; overflow: hidden; cursor: pointer; }
   #overview button:hover, #overview button:focus-visible { border-color: #6aa0ff; outline: 0; }
   #overview button.current { border-color: #ffb648; }
   #overview img { grid-column: 1 / -1; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: #000; }
-  #overview span { padding-left: 11px; }
-  #overview kbd { padding-right: 11px; color: #8a94a3; font: inherit; }
+  #overview span { padding-left: 7px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  #overview kbd { padding-right: 7px; color: #8a94a3; font: inherit; }
   #notice { position: fixed; left: 50%; top: 50%; translate: -50% -50%; padding: 22px 34px; border-radius: 10px; background: #000c; color: #ddd; font: 22px/1.5 ui-monospace, monospace; white-space: pre; pointer-events: none; }
   #music { position: fixed; right: 16px; bottom: 16px; display: grid; gap: 6px; background: #000b; padding: 10px; border-radius: 6px; color: #ccc; font: 14px ui-monospace, monospace; }
   #music label { display: grid; grid-template-columns: 270px 150px 44px; gap: 8px; align-items: center; }
