@@ -69,6 +69,11 @@ export type FluidEffect = Common & {
    *  A push that is the same all round does nothing in `stir`, as the water can't be squeezed: add
    *  water in `drip`. `stir` and `look` can read the colour anywhere with `dyeAt(p)`. */
   wgsl: string;
+  /** Optional: the dye holds four numbers of your own (any sign, up to 60000) instead of colour. This then
+   *  replaces the fading and the colour from `drip`; water from `drip().a` still pushes.
+   *   fn keep(p: vec2f, dye: vec4f, moved: vec2f) -> vec4f   the new values at p. `dye` is what the water
+   *       brought here, `moved` where that was minus p, `F.dt` the seconds since the last frame */
+  keep?: string;
 };
 
 /** A living network: agents walk, leave a trail, sense the trail ahead at three points and steer to

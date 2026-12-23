@@ -159,7 +159,7 @@ ${main} {
   let s = solid((vec2f(id.xy) + .5) * h);
   textureStore(out, id.xy, vec4f(clamp(mix(v, s.xy, s.z), vec2f(-6000.), vec2f(6000.)), 0., 0.));
 }`),
-      carry: pipe('carry', this.wide, `${WIDE_WGSL}
+      carry: pipe('carry', this.wide, `${WIDE_WGSL}${effect.keep ?? ''}
 ${main} {
   let size = vec2f(textureDimensions(out));
   if (any(vec2f(id.xy) >= size)) { return; }
@@ -167,14 +167,14 @@ ${main} {
   let uv = (p - waterAt(p - waterAt(p) * F.dt * .5) * F.dt) / W.size;
   var c = vec4f(0.);
   if (all(uv >= vec2f(0.)) && all(uv <= vec2f(1.))) { c = sharp(dye, uv); }
-  // fades by a share and by a little fixed amount, so thin leftovers go to black and not to haze
+${effect.keep ? '  textureStore(out, id.xy, clamp(finite(keep(p, c, uv * W.size - p)), vec4f(-60000.), vec4f(60000.)));\n' : `  // fades by a share and by a little fixed amount, so thin leftovers go to black and not to haze
   c *= exp(-P.fade * F.dt) * max(0., 1. - .01 * F.dt / max(c.a, 1e-4)) * (1. - min(1., solid(p).z * 8. * F.dt));
   let new_ = finite(drip(p));
   let more = max(new_.rgb, vec3f(0.)) * F.dt;
   c /= 1. + max(new_.a, 0.) * F.dt;   // added water thins what is there
   c += vec4f(more, max(more.r, max(more.g, more.b)));
   textureStore(out, id.xy, min(c, vec4f(16.)));
-}`),
+`}}`),
     };
     this.pressureBinds = [0, 1].map(k => bind(device, this.exact, world, params, this.frame, this.sampler, this.velocity[1], this.pressure[k], this.pressure[1 - k]));
 

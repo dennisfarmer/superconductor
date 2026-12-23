@@ -9,6 +9,7 @@ import { ferrofluid } from './ferrofluid.ts';
 import { garden } from './garden.ts';
 import { ink } from './ink.ts';
 import { loom } from './loom.ts';
+import { marbledSilk } from './marbled-silk.ts';
 import { momentum } from './momentum.ts';
 import { mycelium } from './mycelium.ts';
 import { nightCity } from './night-city.ts';
@@ -18,5 +19,5 @@ import { storm } from './storm.ts';
 
 export const EFFECTS: Effect[] = [
   momentum, aquarium, aquariumBright, singingSand, loom, constellations, ferrofluid, ink, nightCity,
-  garden, storm, mycelium, reflections, colorInk, deepInk,
+  garden, storm, mycelium, reflections, colorInk, deepInk, marbledSilk,
 ];
