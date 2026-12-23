@@ -17,6 +17,9 @@
   #points.bare .point { border-color: transparent !important; }
   #points.bare .point::after { content: none; }
   #hud { text-shadow: 0 0 4px #000; color: #ddd; }
+  #player { position: fixed; left: 50%; bottom: 16px; translate: -50% 0; width: min(760px, 60vw); display: grid; grid-template-columns: 44px 1fr auto; gap: 12px; align-items: center; padding: 8px 14px; border-radius: 8px; background: #000b; color: #ccc; font: 14px ui-monospace, monospace; }
+  #player button { height: 30px; border: 0; border-radius: 6px; background: #ffffff1c; color: #eee; font-size: 13px; }
+  #player input { width: 100%; }
   #notice { position: fixed; left: 50%; top: 50%; translate: -50% -50%; padding: 22px 34px; border-radius: 10px; background: #000c; color: #ddd; font: 22px/1.5 ui-monospace, monospace; white-space: pre; pointer-events: none; }
   #music { position: fixed; right: 16px; bottom: 16px; display: grid; gap: 6px; background: #000b; padding: 10px; border-radius: 6px; color: #ccc; font: 14px ui-monospace, monospace; }
   #music label { display: grid; grid-template-columns: 270px 150px 44px; gap: 8px; align-items: center; }
@@ -33,6 +36,6 @@
 </style>
 <canvas id="view"></canvas>
 <div id="points"></div>
-<div id="hud"></div><div id="panel" hidden></div><div id="music" hidden></div><div id="notice" hidden></div><div id="guide" hidden></div>
+<div id="hud"></div><div id="panel" hidden></div><div id="music" hidden></div><div id="player" hidden></div><div id="notice" hidden></div><div id="guide" hidden></div>
 <script type="module" src="/src/main.ts"></script>
 </html>

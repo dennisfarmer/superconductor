@@ -22,7 +22,8 @@ Eight effects, each with pictures, what the music does in it, and its sliders in
 
 **Music:** press **s** for the local SuperConductor (start it with `make server` in `superconductor_server`; a
 panel sets prompts, temperature and tempo), **a** for the test song or drop any audio file on the page, **b** for a
-silent made-up beat, **space** to pause. The server has one player at a time, so the Tracking page's sound and the
+silent made-up beat, **space** to pause. An audio file has a bar at the bottom to pause and
+jump around in it (**←** and **→** move 5 s); **t** hides it with the debug text. The server has one player at a time, so the Tracking page's sound and the
 Playback app have to be off. The test song is `reference/audio/test.m4a`, which git ignores.
 
 | Input | Does |

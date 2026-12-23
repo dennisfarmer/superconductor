@@ -11,6 +11,7 @@ import { inSet, nextSet, setCount, setOf } from './core/sets.ts';
 import { TestPoints } from './core/points.ts';
 import { AudioFile } from './music/audio-file.ts';
 import { MusicPanel } from './music/panel.ts';
+import { PlayerBar } from './music/player-bar.ts';
 import { FakeMusic } from './music/signals.ts';
 import type { MusicSource } from './music/signals.ts';
 import { SuperConductor } from './music/superconductor.ts';
@@ -59,6 +60,7 @@ function drawGuide() {
 // ---- where the music comes from. Browsers only start sound after a click or a key, so it starts silent.
 const TEST_SONG = '/reference/audio/test.m4a';
 let music: MusicSource = new FakeMusic();
+const playerBar = new PlayerBar(el('player'));
 const musicPanel = new MusicPanel(el('music'), () => music instanceof SuperConductor ? music : null);
 function listen(make: () => MusicSource) { music.stop(); music = make(); el('music').hidden = !(music instanceof SuperConductor); }
 const playMadeUp = () => listen(() => new FakeMusic());
@@ -134,6 +136,7 @@ const backgroundMenu = (): Item[] => [
   { label: 'SuperConductor, live', keys: 'S', checked: music instanceof SuperConductor, run: playLive },
   { label: 'made-up beat', keys: 'B', checked: music instanceof FakeMusic, run: playMadeUp },
   { label: 'pause', keys: 'space', run: () => music.pause() },
+  ...(music instanceof AudioFile ? [{ label: 'back or forward 5 s', keys: '← →' }] : []),
   { heading: 'show' },
   { label: 'debug text', keys: 'T', checked: shown.text, run: () => show('text', !shown.text) },
   { label: 'circles', keys: 'R', checked: shown.circles, run: () => show('circles', !shown.circles) },
@@ -160,6 +163,7 @@ addEventListener('keydown', e => {
   else if (e.key === 's') playLive();
   else if (e.key === 'b') playMadeUp();
   else if (e.key === ' ' && !captured) { e.preventDefault(); music.pause(); }
+  else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && music instanceof AudioFile) { e.preventDefault(); music.seek(music.position + (e.key === 'ArrowLeft' ? -5 : 5)); }
   else if (e.key === 'p') panel.hidden = !panel.hidden;
   else if (e.key === 't') show('text', !shown.text);
   else if (e.key === 'r') show('circles', !shown.circles);
@@ -201,6 +205,7 @@ async function start() {
     if (size !== `${w}x${h}`) { size = `${w}x${h}`; canvas.width = w; canvas.height = h; engine.resize(w, h); }
     if (demo) objects.update('demo', demoObjects(t), dt);
     points.send(objects, dt);
+    playerBar.update(music instanceof AudioFile ? music : null, shown.text);
     objects.step(dt);
     if (now - checked > 500) {
       checked = now;
@@ -218,7 +223,7 @@ right-click   remove it, or       d  demo objects
               change its role     c  match camera to screen
 right-click   menu (or m)         f  full screen
  elsewhere                        backspace  remove all circles
-a  audio file    s  SuperConductor, live    b  made-up beat    space  pause
+a  audio file    s  SuperConductor, live    b  made-up beat    space  pause    ←→  5 s
 ${setName()}:  ${inSet(EFFECTS, set).map(({ item, key }) => `${key} ${item.name}`).join('   ')}   0 next set`;
     }
     engine.render(t, dt, music.read(dt), objects.visible());

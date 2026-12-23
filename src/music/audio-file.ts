@@ -12,8 +12,9 @@ export class AudioFile implements MusicSource {
   private analyser: AnalyserNode | null = null;
   private analyzer = new Analyzer(this.context.sampleRate);
   private grid: ReturnType<typeof findBeats> = { bpm: 0, beats: [], first: 0 };
+  private audio: AudioBuffer | null = null;
+  private player: AudioBufferSourceNode | null = null;
   private started = 0;
-  private length = 1;
 
   /** Call this from a click or a key press: browsers don't start sound otherwise. */
   constructor(name: string, file: Promise<ArrayBuffer>) {
@@ -22,12 +23,27 @@ export class AudioFile implements MusicSource {
     file.then(data => this.context.decodeAudioData(data)).then(audio => {
       const left = audio.getChannelData(0), right = audio.getChannelData(audio.numberOfChannels - 1);
       this.grid = findBeats(left.map((x, i) => (x + right[i]) / 2), audio.sampleRate);
-      const player = new AudioBufferSourceNode(this.context, { buffer: audio, loop: true });
       this.analyser = new AnalyserNode(this.context, { fftSize: WINDOW });
-      player.connect(this.analyser).connect(this.context.destination);
-      this.length = audio.duration; this.started = this.context.currentTime;
-      player.start();
+      this.analyser.connect(this.context.destination);
+      this.audio = audio;
+      this.seek(0);
     }).catch(e => { this.status = `can't play it: ${e instanceof Error ? e.message : e}`; });
+  }
+
+  /** Seconds, or 0 until it has loaded. */
+  get length() { return this.audio?.duration ?? 0; }
+  get position() { return this.audio ? (this.context.currentTime - this.started) % this.length : 0; }
+  get playing() { return this.context.state === 'running'; }
+
+  /** Jumps to a time in seconds; stays paused if it was. */
+  seek(to: number) {
+    if (!this.audio || !this.analyser) return;
+    const at = Math.min(Math.max(0, to), this.length - 0.05);
+    this.player?.stop(); this.player?.disconnect();
+    this.player = new AudioBufferSourceNode(this.context, { buffer: this.audio, loop: true });
+    this.player.connect(this.analyser);
+    this.player.start(0, at);
+    this.started = this.context.currentTime - at;
   }
 
   pause() { void (this.context.state === 'running' ? this.context.suspend() : this.context.resume()); }
@@ -38,7 +54,7 @@ export class AudioFile implements MusicSource {
     if (this.context.state !== 'running') { this.status = 'paused (space to play)'; return this.shaper.rest(dt); }
     this.analyser.getFloatTimeDomainData(this.samples);
     this.shaper.apply(this.analyzer.read(this.samples, dt), dt);
-    const t = (this.context.currentTime - this.started) % this.length, { beats, bpm, first } = this.grid;
+    const t = this.position, { beats, bpm, first } = this.grid;
     this.status = `${bpm.toFixed(0)} bpm, ${t.toFixed(0)} of ${this.length.toFixed(0)} s`;
     let i = beats.findIndex(b => b > t);
     if (i < 0) i = beats.length;
