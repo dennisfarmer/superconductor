@@ -20,6 +20,7 @@ export const marbledSilk: FluidEffect = {
     flutter: { value: 1, min: 0, max: 3 },
     notes: { value: 1, min: 0, max: 3 },
     silk: { value: 1, min: 0, max: 1.6 },
+    circles: { value: 1, min: 0, max: 2 },
     folds: { value: 1, min: 0, max: 2 },
     lines: { value: 8.5, min: 4, max: 20 },
     thickness: { value: 3.4, min: 1.5, max: 10 },
@@ -52,41 +53,39 @@ fn marble(q: vec2f, t: f32) -> vec3f {
   return vec3f(noise(c) + .45 * noise(c * 2.1 + 9.), a);
 }
 
-// a piece of silk: x is 0 in its middle and 1 at the hem; seam: how far the next piece is, in the same measure
-struct Cloth { x: f32, seam: f32, pos: vec2f, vel: vec2f, r: f32, up: f32, seed: f32 }
-fn piece(p: vec2f, pos: vec2f, vel: vec2f, r: f32, up: f32, seed: f32) -> Cloth {
-  let d = p - pos; let far = length(turned(d, .3) * vec2f(.80, 1.15)) / r;
-  if (far > 1.6) { return Cloth(9., 9., pos, vel, r, up, seed); }
-  let a = atan2(d.y, d.x) + seed;
-  // a loose square: soft corners, uneven sides
-  let hem = 1. + .20 * pow(abs(cos(a * 2. + .5 * sin(a + seed))), 3.) + .07 * sin(a * 2. + W.time * .05) + .07 * sin(a * 3. + 1. - W.time * .07) + .035 * sin(a * 7. + 2. * sin(a * 2.)) + .012 * sin(a * 19. + seed);
-  return Cloth(far / hem, 9., pos, vel, r, up, seed);
-}
+// the piece of silk that travels over the mat: x is 0 in its middle and 1 at the hem
+struct Cloth { x: f32, pos: vec2f, vel: vec2f, r: f32, up: f32 }
 fn puff() -> f32 { return P.kick * W.kick * (1. - exp(-W.kickAge * 30.)); }
-// the silk that travels over the mat by itself, and one over every lift. The nearest wins
 fn cloth(p: vec2f) -> Cloth {
   let t = W.time; let build = max(W.build, 0.);
   let way = vec2f(sin(t * .083) + .35 * sin(t * .19 + 1.), .8 * sin(t * .117 + 2.) + .25 * sin(t * .23)) * vec2f(760., 330.);
   let go = vec2f(.083 * cos(t * .083) + .0665 * cos(t * .19 + 1.), .0936 * cos(t * .117 + 2.) + .0575 * cos(t * .23)) * vec2f(760., 330.);
-  var best = piece(p, W.size * vec2f(.52, .5) + way, go, (620. + 110. * build) * (1. - .10 * puff()), .10 + .14 * W.energy + 1.0 * build + 1.15 * puff(), 0.);
-  for (var k = 0u; k < W.objectCount; k++) {
-    let o = W.objects[k];
-    if (o.role != LIFT) { continue; }
-    let c = piece(p, o.pos, o.vel, (o.radius * 2. + 330.) * (.3 + .7 * o.presence) * (1. - .10 * puff()), (.7 + .7 * puff()) * o.presence, 2. + f32(k));
-    let gap = abs(c.x - best.x);
-    if (c.x < best.x) { best = c; }
-    best.seam = min(gap, best.seam);
-  }
-  return best;
+  let pos = W.size * vec2f(.52, .5) + way; let r = (620. + 110. * build) * (1. - .10 * puff());
+  let up = .10 + .14 * W.energy + 1.0 * build + 1.15 * puff();
+  let d = p - pos; let far = length(turned(d, .3) * vec2f(.80, 1.15)) / r;
+  if (far > 1.6) { return Cloth(9., pos, go, r, up); }
+  let a = atan2(d.y, d.x);
+  // a loose square: soft corners, uneven sides
+  let hem = 1. + .20 * pow(abs(cos(a * 2. + .5 * sin(a))), 3.) + .07 * sin(a * 2. + t * .05) + .07 * sin(a * 3. + 1. - t * .07) + .035 * sin(a * 7. + 2. * sin(a * 2.)) + .012 * sin(a * 19.);
+  return Cloth(far / hem, pos, go, r, up);
 }
+
+// how strongly an object acts here: most in its middle, fading out well beyond its edge, with no step anywhere
+fn reach(o: Object, p: vec2f) -> f32 {
+  let d = (p - o.pos) / (o.radius * 1.5 + 170.);
+  return exp(-dot(d, d)) * o.presence * P.circles;
+}
+fn turnOfHit() -> f32 { return floor((W.time - W.hitAge) * 7.) * 2.4; }   // another direction for each hit
 
 fn stir(p: vec2f, v: vec2f) -> vec2f {
   let bass = W.bass * (.35 + W.bass);
   var f = (flow(p, W.time * 2.5) + .8 * flow(p.yx * 1.9 + 700., W.time * 2.).yx * vec2f(1., -1.)) * P.flow * (12. + 480. * bass) - v * mix(3., 1.2, smoothstep(.1, .5, W.level));
   for (var k = 0u; k < W.objectCount; k++) {
-    let o = W.objects[k]; let d = p - o.pos; let r = max(length(d), 1.);
-    if (o.role != SPIN || r > o.radius + 900.) { continue; }
-    f += vec2f(-d.y, d.x) / r * exp(-max(r - o.radius, 0.) / 200.) * o.presence * (50. + 200. * W.level);
+    let o = W.objects[k]; let near = reach(o, p);
+    if (near < .002) { continue; }
+    let d = (p - o.pos) / (o.radius * 1.5 + 170.);
+    if (o.role == SPIN) { f += vec2f(-d.y, d.x) * near * (120. + 420. * W.level); }
+    if (o.role == PERFORMER) { f += dir(turnOfHit() + f32(k)) * near * W.hit * 1500.; }   // a step on every hit
   }
   return f;
 }
@@ -94,8 +93,9 @@ fn stir(p: vec2f, v: vec2f) -> vec2f {
 // a kick blows air out from under the silk, which pushes the paint away
 fn drip(p: vec2f) -> vec4f {
   if (W.kick < .02) { return vec4f(0.); }
-  let c = cloth(p);
-  return vec4f(0., 0., 0., 1.6 * P.kick * W.kick * smoothstep(1., .3, c.x));
+  var air = smoothstep(1., .3, cloth(p).x);
+  for (var k = 0u; k < W.objectCount; k++) { if (W.objects[k].role == LIFT) { air = max(air, reach(W.objects[k], p)); } }
+  return vec4f(0., 0., 0., 1.6 * P.kick * W.kick * air);
 }
 
 fn matEdge(p: vec2f) -> f32 {   // distance to the edge of the mat, more or less; above 0 is on it
@@ -161,49 +161,49 @@ fn marks(u: f32, grad: f32, px: f32, onSilk: bool, lean: vec3f) -> vec4f {
 fn look(p: vec2f, dye: vec4f, slope: vec2f, v: vec2f) -> vec3f {
   let px = W.size.x / f32(W.gridW);
   let c = cloth(p); let h = max(dye.a, 0.);
-  let hem = min(1. - c.x, c.seam * .5) * c.r;          // TV pixels in from the hem, or from where two pieces meet
+  let hem = (1. - c.x) * c.r;                          // TV pixels in from the hem
   let onSilk = c.x < 1.;
-  let q0 = p + dye.rg;
 
-  // the mat, and what stands on it
   var edge = matEdge(p + dye.rg * .3 / (1. + length(dye.rg) / 250.));
   edge += P.flutter * W.hat * 9. * sin((p.x + p.y) * .055 + W.time * 47.) * smoothstep(90., 0., abs(edge));
   let steepEdge = max(length(vec2f(dpdx(edge), dpdy(edge))) / px, .4);
   let out_ = mix(edge / steepEdge, edge, smoothstep(30., 110., edge));
-  var rings = 1.1 * exp(-max(out_, 0.) / 60.);
-  var body = 0.; var rim = 0.; var foot = 1.; var petals = 0.; var q = q0;
+  let along = 1.1 * exp(-max(out_, 0.) / 60.);         // bends the pattern along the edge
+
+  // objects shift, twist and tint the pattern, on the mat and on the silk alike
+  var shift = vec2f(0.); var petals = 0.; var tint = 0.; var raised = 0.;
   for (var k = 0u; k < W.objectCount; k++) {
-    let o = W.objects[k]; let d = p - o.pos; let r = max(length(d), 1.); let far = r - o.radius;
-    if (far > 1300.) { continue; }
+    let o = W.objects[k]; let near = reach(o, p);
+    if (near < .0005) { continue; }
+    let d = p - o.pos; let r = length(d) / (o.radius * 1.5 + 170.);
     if (o.role == SPIN) {
-      let near = exp(-pow(max(r - o.radius, 0.) / (o.radius + 260.), 2.)) * o.presence;
-      let turn = near * (1.5 + .4 * sin(W.time * .4));
-      q += turned(d, -turn) - d;
-      petals += near * .42 * cos(7. * (atan2(d.y, d.x) - W.time * .15) + 4. * log(r / 100.)) * smoothstep(0., 60., far);
+      shift += turned(d, -near * (1.5 + .4 * sin(W.time * .4))) - d;
+      petals += near * .5 * cos(5. * (atan2(d.y, d.x) - W.time * .15) + 3. * r) * smoothstep(0., .9, r);
+    } else if (o.role == LIFT) {
+      shift -= d * near * (.06 + h / 1700.); raised = max(raised, near);
+    } else {
+      shift += d * near * .12; tint = max(tint, near);
     }
-    if (o.role == LIFT) { continue; }
-    rings += .8 * exp(-max(far, 0.) / 70.) * o.presence;
-    body = max(body, smoothstep(2., -2., far) * o.presence);
-    rim += exp(-pow((far - 9.) / 6., 2.)) * o.presence;
-    foot *= 1. - .8 * o.presence * smoothstep(70., 0., length(d - vec2f(26., 32.)) - o.radius);
   }
 
-  // a snare: a ripple that starts at one side of the hem, another side each time
-  let way = p - c.pos + dir(floor((W.time - W.snareAge) * 7.) * 2.4) * c.r * 1.35;
-  let wave = (length(way) - c.r * .25 - W.snareAge * 2600.) / 95. + .5 * sin(dot(p, vec2f(.004, .007))) * sin(p.x * .006 + 1.);
-  let ripple = 1.3 * P.snare * exp(-wave * wave * .22) * exp(-W.snareAge * 1.2) * smoothstep(3., 1., W.snareAge);
+  // a snare: a small uneven ripple from somewhere on the silk, gone before it has crossed it
+  let turn = floor((W.time - W.snareAge) * 7.) * 2.4;
+  let way = p - c.pos - dir(turn) * c.r * .45; let spread = length(way);
+  let round_ = atan2(way.y, way.x);
+  let wave = (spread * (1. + .16 * sin(round_ * 2. + turn) + .08 * sin(round_ * 5. - turn)) - 40. - W.snareAge * 1500.) / 62.;
+  let ripple = 1.9 * P.snare * exp(-wave * wave * .25) * exp(-pow(spread / (c.r * .85), 2.)) * smoothstep(1.2, .4, W.snareAge);
   var g = vec2f(0.);
-  if (onSilk) {   // measured over 14 pixels: the height's rounding would show over less
+  if (onSilk || raised > .002) {   // measured over 14 pixels: the height's rounding would show over less
     let i = dyeAt(p + 7.).a; let j = dyeAt(p - 7.).a; let l = dyeAt(p + vec2f(7., -7.)).a; let o = dyeAt(p + vec2f(-7., 7.)).a;
     g = vec2f(i - j + l - o, i - j - l + o) / 28.;
   }
-  g += normalize(way) * ripple * 1.1 * cos(wave * 2.6) * smoothstep(0., 60., hem);
+  if (onSilk) { g += way / max(spread, 1.) * ripple * 1.1 * cos(wave * 2.6) * smoothstep(0., 60., hem); }
   // which bit of cloth is here: it is nearer the eye when high
-  let cloth_ = (p - c.pos) * (1. - h / 1700.) + dye.rg * .3 + c.seed * 900.;
+  let cloth_ = (p - c.pos) * (1. - h / 1700.) + dye.rg * .3 + shift;
 
-  let at = select(q * vec2f(.0020, .0040), cloth_ * vec2f(.0026, .0030), onSilk);
+  let at = select((p + dye.rg + shift) * vec2f(.0020, .0040), cloth_ * vec2f(.0026, .0030), onSilk);
   let m = marble(at, W.time * select(.012, .006, onSilk));
-  let u = (m.x + select(petals, 0., onSilk)) * P.lines + select(rings * 1.6, exp(-hem / 40.), onSilk);
+  let u = (m.x + petals) * P.lines + select(along * 1.6, exp(-hem / 40.), onSilk);
   // contours per TV pixel; never far below what the stretching of the pattern gives, or the top of every squeezed
   // fold would count as flat and get a fat dot
   let stretch = sqrt(max(dot(dpdx(at), dpdx(at)), dot(dpdy(at), dpdy(at)))) / px;
@@ -221,20 +221,21 @@ fn look(p: vec2f, dye: vec4f, slope: vec2f, v: vec2f) -> vec3f {
   let every2 = select(.12, 1., i32(floor(u) + 400.) % 2 == 0) * (1. - line);
   let pitch = clamp(dye.b, -1.6, 1.6);
   let noteLight = select(vec3f(.36, .05, 1.25), vec3f(2.4, .60, .05), pitch > 0.) * abs(pitch) * P.notes * mix(every2, .3 * (1. - line), crowded) * exp(-fract(u) * 4. * P.night * P.night);
+  // light from the upper left; the shaded side goes to plum rather than grey
+  let normal = normalize(vec3f(-g, 1.)); let sun = normalize(vec3f(-.52, -.60, .62));
+  let lit = max(dot(normal, sun), 0.) / sun.z;
+  let shade = (.17 + .80 * lit * mix(1., lit, .5)) * mix(vec3f(1., .60, 1.1), vec3f(1.), smoothstep(.1, .9, lit));
+  let shine = pow(max(dot(normal, normalize(sun + vec3f(0., 0., 1.))), 0.), 26.);
   if (onSilk) {
     color = mix(color, vec3f(.085, .014, .014), line * .93);
-    // light from the upper left; the shaded side goes to plum rather than grey
-    let normal = normalize(vec3f(-g, 1.)); let sun = normalize(vec3f(-.52, -.60, .62));
-    let lit = max(dot(normal, sun), 0.) / sun.z;
-    let shine = pow(max(dot(normal, normalize(sun + vec3f(0., 0., 1.))), 0.), 26.);
-    color = color * (.17 + .80 * lit * mix(1., lit, .5)) * mix(vec3f(1., .60, 1.1), vec3f(1.), smoothstep(.1, .9, lit));
+    color *= shade;
     color += vec3f(1.2, .50, .26) * shine * (.24 + 1.1 * ripple) * (1. - .6 * line) + noteLight * .45;
     color *= smoothstep(0., 30., hem) * .4 + smoothstep(0., 5., hem) * .6;
   } else {
     let vein = exp(-pow(m.y / veinGrad / (3. + 14. * smoothstep(.1, .5, m.z)), 2.)) * smoothstep(.04, .2, m.z);
     color = mix(color, vec3f(.030, .005, .012), line);
     color = mix(color, mix(vec3f(.20, .018, .75), lean, .25), vein * .8 * (1. - line * .5));
-    color += noteLight;
+    color = color * shade / .97 + vec3f(1.2, .40, .10) * shine * .25 * smoothstep(5., 120., h) * (1. - line) + noteLight;
     let r = length((p / W.size - .5) * vec2f(1.7, 1.9));
     color *= 1.12 - .5 * r * r;
     // the rim: a bright line, then a dark one
@@ -247,15 +248,14 @@ fn look(p: vec2f, dye: vec4f, slope: vec2f, v: vec2f) -> vec3f {
 
   // shadow: is the silk higher towards the light
   var dark = 0.;
-  for (var k = 1; k < select(1, 5, c.x < 2.); k++) {
+  for (var k = 1; k < select(1, 5, c.x < 2. || raised > .0005); k++) {
     let s = f32(k * k) * 26.;
     dark = max(dark, smoothstep(0., 90. + s * .5, dyeAt(p - vec2f(.655, .756) * s).a - h - s * .55));
   }
-  color *= (1. - select(.9, .6, onSilk) * dark) * select(foot, 1., onSilk) ;
+  color *= (1. - select(.9, .6, onSilk) * dark);
+  color *= mix(vec3f(1.), vec3f(.62, .50, .85), .55 * min(tint, 1.));
   if (!onSilk) { let gap = (c.x - 1.) * c.r; color *= smoothstep(0., 5., gap) * (1. - .7 * smoothstep(46., 0., gap)); }     // where the hem meets the mat
 
-  color = mix(color, vec3f(.004, .0012, .007), body);
-  color += vec3f(1.7, .55, .04) * rim * (.7 + .8 * W.level);
   return color * P.brightness;
 }`,
   keep: /* wgsl */ `
@@ -266,7 +266,7 @@ fn rise(p: vec2f, c: Cloth) -> f32 {
   var h = .42 * pow(1. - c.x * c.x, 1.5);
   for (var j = 0; j < 3; j++) {
     let k = f32(j);
-    let e = d / c.r - dir(k * 2.09 + c.seed + t * .11) * (.36 + .10 * sin(t * .23 + k * 2.));
+    let e = d / c.r - dir(k * 2.09 + t * .11) * (.36 + .10 * sin(t * .23 + k * 2.));
     let r = length(e); let a = atan2(e.y, e.x) + .5 * noise(d / 330. + k * 9.);
     let peak = .66 * exp(-3. * (sqrt(r * r + .03) - .17));
     // uneven all round: a few broad folds, some narrow ones
@@ -274,12 +274,20 @@ fn rise(p: vec2f, c: Cloth) -> f32 {
     h += peak * (1. + P.folds * .30 * fold * smoothstep(.05, .55, r));
   }
   // lying loose it creases, most of all near the hem
-  let n = noise(d / 260. + c.seed + 1.5 * noise(d / 400. + 5.));
+  let n = noise(d / 260. + 1.5 * noise(d / 400. + 5.));
   let creases = 1. - sqrt(n * n + .002) * 3.;
   // pleats where the hem spreads over the floor
   let round_ = atan2(d.y, d.x);
-  let pleats = sin(round_ * 21. + 3. * sin(round_ * 4. + c.seed) + 5. * n) * smoothstep(.5, .95, c.x);
-  return P.silk * smoothstep(1., .72, c.x) * (.35 + .65 * smoothstep(0., .35, c.seam)) * (420. * c.up * c.r / 700. * h + P.folds * (mix(16., 34., c.x) * creases + 15. * pleats));
+  let pleats = sin(round_ * 21. + 3. * sin(round_ * 4.) + 5. * n) * smoothstep(.5, .95, c.x);
+  return P.silk * smoothstep(1., .72, c.x) * (420. * c.up * c.r / 700. * h + P.folds * (mix(16., 34., c.x) * creases + 15. * pleats));
+}
+
+// a lift raises whatever is over it, mat or silk, with soft folds running down
+fn swell(p: vec2f, o: Object, near: f32) -> f32 {
+  let d = (p - o.pos) / (o.radius * 1.5 + 170.); let r = length(d);
+  let a = atan2(d.y, d.x) + .6 * noise(d * 1.3 + 4.);
+  let fold = sin(a * 3. + 1.4 * sin(a * 2.) + W.time * .1) + .5 * sin(a * 7. + 2. * sin(a * 3.) - r * 2.);
+  return near * (170. + 190. * puff()) * P.silk * (1. + P.folds * .32 * fold * smoothstep(.1, 1.1, r));
 }
 
 fn keep(p: vec2f, carried: vec4f, moved: vec2f) -> vec4f {
@@ -299,8 +307,13 @@ fn keep(p: vec2f, carried: vec4f, moved: vec2f) -> vec4f {
     light += select(-1., 1., fract(i * .4142) < .55) * loud * exp(-dot(d, d)) * 7. * F.dt;
   }
   let c = cloth(p);
-  let was = dyeAt(p - c.vel * F.dt * step(c.x, 1.)).a;    // height goes with the cloth
-  let goal = rise(p, c);
+  var goal = rise(p, c); var vel = c.vel * step(c.x, 1.);     // the height goes with the cloth or the lift
+  for (var k = 0u; k < W.objectCount; k++) {
+    let o = W.objects[k]; let there = reach(o, p);
+    if (o.role != LIFT || there < .002) { continue; }
+    goal += swell(p, o, there); vel = mix(vel, o.vel, min(there * 1.5, 1.));
+  }
+  let was = dyeAt(p - vel * F.dt).a;
   return vec4f(back, clamp(light, -2., 2.), was + (goal - was) * min(1., select(3., 22., goal > was) * F.dt));
 }`,
 };
