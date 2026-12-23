@@ -2,7 +2,8 @@
 import type { Effect } from '../core/effect.ts';
 import { aquariumBright } from './aquarium-bright.ts';
 import { aquarium } from './aquarium.ts';
+import { loom } from './loom.ts';
 import { momentum } from './momentum.ts';
 import { singingSand } from './singing-sand.ts';
 
-export const EFFECTS: Effect[] = [momentum, aquarium, aquariumBright, singingSand];
+export const EFFECTS: Effect[] = [momentum, aquarium, aquariumBright, singingSand, loom];
