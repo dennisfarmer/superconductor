@@ -12,6 +12,7 @@ import { garden } from './garden.ts';
 import { ink } from './ink.ts';
 import { loom } from './loom.ts';
 import { marbledSilk } from './marbled-silk.ts';
+import { moltenMirror } from './molten-mirror.ts';
 import { momentum } from './momentum.ts';
 import { mycelium } from './mycelium.ts';
 import { nightCity } from './night-city.ts';
@@ -24,7 +25,7 @@ import { storm } from './storm.ts';
 
 export const PAGES: Page<Effect>[] = [
   { name: 'ink', effects: [ink, colorInk, deepInk, objectInk] },
-  { name: 'silk and water', effects: [marbledSilk, shiftingSilk, reflections, ferrofluid] },
+  { name: 'silk and water', effects: [marbledSilk, shiftingSilk, moltenMirror, reflections, ferrofluid] },
   { name: 'living things', effects: [aquarium, garden, mycelium] },
   { name: 'cyberpunk', effects: [momentum, singingSand, loom, constellations, storm, nightCity] },
   { name: 'extras', effects: [rhythmX, aquariumBright], extra: true },      // only in the overview
