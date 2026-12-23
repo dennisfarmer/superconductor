@@ -36,6 +36,8 @@ export interface MusicSource {
 
 const mean = (a: Float32Array, from: number, to: number) => { let s = 0; for (let i = from; i < to; i++) s += a[i]; return s / (to - from); };
 
+const QUIET: Heard = { level: 0, bands: new Float32Array(BANDS), notes: new Float32Array(NOTES), kick: 0, snare: 0, hat: 0, brightness: 0 };
+
 /** Shapes raw analysis for drawing: quick to rise, slower to fall. */
 export class Shaper {
   readonly out = silence();
@@ -67,6 +69,9 @@ export class Shaper {
     return s;
   }
 
+  /** While paused: hits and notes die away instead of freezing half way. */
+  rest(dt: number): Signals { return this.apply(QUIET, dt); }
+
   /** `beats` since the start; `perBar` beats in a bar. */
   tempo(beats: number, perBar = 4) {
     const s = this.out;
@@ -89,7 +94,7 @@ export class FakeMusic implements MusicSource {
   stop() {}
 
   read(dt: number): Signals {
-    if (this.paused) return this.shaper.out;
+    if (this.paused) return this.shaper.rest(dt);
     this.time += dt;
     const beats = this.time * 100 / 60, n = Math.floor(beats * 2), h = this.heard, fresh = n !== this.eighth, swell = 0.5 + 0.5 * Math.sin(this.time * 0.25);
     this.eighth = n;

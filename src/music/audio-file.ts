@@ -35,7 +35,7 @@ export class AudioFile implements MusicSource {
 
   read(dt: number): Signals {
     if (!this.analyser) return this.shaper.out;
-    if (this.context.state !== 'running') { this.status = 'paused (space to play)'; return this.shaper.out; }
+    if (this.context.state !== 'running') { this.status = 'paused (space to play)'; return this.shaper.rest(dt); }
     this.analyser.getFloatTimeDomainData(this.samples);
     this.shaper.apply(this.analyzer.read(this.samples, dt), dt);
     const t = (this.context.currentTime - this.started) % this.length, { beats, bpm, first } = this.grid;

@@ -65,9 +65,11 @@ export class Objects {
     }
   }
 
-  /** The most present ones, for the GPU. */
+  /** For the GPU: in a steady order, because effects may remember an object by its place. */
   visible(): TrackedObject[] {
-    return [...this.all.values()].sort((a, b) => b.presence - a.presence).slice(0, MAX_OBJECTS);
+    const all = [...this.all.values()];
+    if (all.length <= MAX_OBJECTS) return all;
+    return all.sort((a, b) => b.presence - a.presence).slice(0, MAX_OBJECTS);
   }
 }
 

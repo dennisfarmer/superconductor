@@ -124,7 +124,7 @@ export class SuperConductor implements MusicSource {
 
   read(dt: number): Signals {
     this.status = this.problem || (this.context.state !== 'running' ? 'paused (space to play)' : `${this.model || 'connecting'}, ${this.speed.toFixed(0)} ms per 40 ms, ${this.bpm ? `${this.bpm.toFixed(0)} bpm` : 'finding the beat'}`);
-    if (this.context.state !== 'running') return this.shaper.out;
+    if (this.context.state !== 'running') return this.shaper.rest(dt);
     this.analyser.getFloatTimeDomainData(this.samples);
     this.shaper.apply(this.analyzer.read(this.samples, dt), dt);
     this.beats += dt * this.bpm / 60;
