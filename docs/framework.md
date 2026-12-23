@@ -62,7 +62,9 @@ Not built yet: falling sand that piles up on a grid.
    a set, `0` for the next set.
 2. List its `roles` (what an object can act as; the first is the default). In WGSL, `o.role` is the place in
    that list. The menu shows them by itself.
-3. Put anything worth tuning in `params`. Each gets a slider and is `P.name` in WGSL.
+3. Put anything worth tuning in `params`. Each gets a slider and is `P.name` in WGSL. `from` names what drives it (a
+   part of the music, circles, random, or nothing) and `about` says in plain words what the slider changes; both
+   are shown under it, and the types insist on them.
 4. Check it without the TV. This prints shader errors and the GPU time, and saves a picture:
    ```bash
    node tools/screenshot.mjs "http://localhost:9110/?effect=NAME" out.png 10 '[{"x":0.3,"y":0.4,"radius":0.04,"role":0}]'

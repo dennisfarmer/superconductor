@@ -11,9 +11,12 @@
   #hud, #panel, #guide { position: fixed; color: #aaa; font: 14px ui-monospace, monospace; white-space: pre; }
   #hud { left: 16px; top: 16px; pointer-events: none; }
   #panel { right: 16px; top: 16px; display: grid; gap: 6px; }
+  #panel { width: 430px; max-height: calc(100vh - 110px); overflow-y: auto; white-space: normal; gap: 11px; }
+  #panel small { grid-column: 1 / -1; color: #b9bfc8; font: 12px/1.4 system-ui, sans-serif; }
+  #panel i { margin-right: 4px; padding: 1px 6px; border-radius: 4px; background: #ffffff1f; color: #ffd58a; font-style: normal; }
   #panel button { padding: 6px; border: 0; border-radius: 6px; background: #ffffff1c; color: #eee; font: inherit; }
   #panel button:disabled { color: #777; }
-  #panel label { display: grid; grid-template-columns: 110px 180px 50px; align-items: center; }
+  #panel label { display: grid; grid-template-columns: 110px 1fr 56px; gap: 2px 8px; align-items: center; }
   #guide { inset: 0; display: grid; place-items: center; text-align: center; font-size: 28px; pointer-events: none; }
   #points { position: absolute; inset: 0; }
   .point { position: absolute; aspect-ratio: 1; box-sizing: border-box; border: 2px solid; border-radius: 50%; translate: -50% -50%; cursor: grab; touch-action: none; }
@@ -29,7 +32,7 @@
   #music { position: fixed; right: 16px; bottom: 16px; display: grid; gap: 6px; background: #000b; padding: 10px; border-radius: 6px; color: #ccc; font: 14px ui-monospace, monospace; }
   #music label { display: grid; grid-template-columns: 270px 150px 44px; gap: 8px; align-items: center; }
   #music input:not([type]) { background: #ffffff14; border: 1px solid #ffffff28; border-radius: 4px; color: #eee; font: inherit; padding: 3px 6px; }
-  #panel { background: #0009; padding: 10px; border-radius: 6px; }
+  #panel { background: #000c; padding: 10px; border-radius: 6px; }
   #menu { position: fixed; z-index: 1; min-width: 190px; padding: 6px; border-radius: 8px; background: #161a20f2; box-shadow: 0 4px 24px #000a; font: 15px system-ui, sans-serif; }
   #menu .row { display: flex; justify-content: space-between; gap: 28px; box-sizing: border-box; width: 100%; padding: 7px 10px; border: 0; border-radius: 5px; background: none; color: #eee; font: inherit; text-align: left; white-space: pre; }
   #menu div.row { color: #aab3c0; }

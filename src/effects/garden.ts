@@ -141,16 +141,26 @@ export const garden: SceneEffect = {
   look: { glow: 0.17, saturation: 1.3 },
   roles: ['sun', 'water', 'shears'],
   params: {
-    growth: { value: 1, min: 0.3, max: 3 },
-    life: { value: 1, min: 0.3, max: 3 },          // how long everything lives
-    flowers: { value: 11, min: 3, max: 30 },       // open at once when the music is loud
-    size: { value: 1, min: 0.5, max: 1.6 },        // of the flowers
-    vines: { value: 1, min: 0.5, max: 1.5 },       // length
-    light: { value: 1, min: 0.2, max: 2.5 },
-    stems: { value: 1, min: 0, max: 3 },           // light of vines and leaves
-    pollen: { value: 1, min: 0, max: 3 },
-    flies: { value: 1, min: 0, max: 3 },
-    swell: { value: 1, min: 0, max: 3 },           // with the beat and the kicks
+    growth: { value: 1, min: 0.3, max: 3,
+      from: 'notes', about: 'How fast vines grow. A new vine starts with a note.' },
+    life: { value: 1, min: 0.3, max: 3,
+      from: 'loudness over time and build-up', about: 'How long plants and flowers live. Loud music keeps flowers longer, and calming down ages them faster.' },
+    flowers: { value: 11, min: 3, max: 30,
+      from: 'kick and loudness over time', about: 'How many flowers may be open at once. A kick opens them; louder music allows more.' },
+    size: { value: 1, min: 0.5, max: 1.6,
+      from: 'nothing: random', about: 'Size of the flowers. Each differs at random.' },
+    vines: { value: 1, min: 0.5, max: 1.5,
+      from: 'notes', about: 'Length of the vines. Low notes make longer ones.' },
+    light: { value: 1, min: 0.2, max: 2.5,
+      from: 'nothing: a fixed setting', about: 'Brightness of the plants and flowers.' },
+    stems: { value: 1, min: 0, max: 3,
+      from: 'notes', about: 'Brightness of the vines and leaves. A note sends light through its plant.' },
+    pollen: { value: 1, min: 0, max: 3,
+      from: 'snare', about: 'Brightness of the pollen that snares shake loose.' },
+    flies: { value: 1, min: 0, max: 3,
+      from: 'hi-hat', about: 'Brightness of the fireflies. Which ones light up is random.' },
+    swell: { value: 1, min: 0, max: 3,
+      from: 'beat and kick', about: 'How much buds swell on the beat and flowers on a kick.' },
   },
   state: {
     count: COUNTER + 1,

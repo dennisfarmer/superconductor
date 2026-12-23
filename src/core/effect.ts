@@ -1,7 +1,14 @@
 /** An effect is one file: what it simulates, how music and objects move it, how it looks.
  *  README, "Adding an effect". All WGSL can use `W` (world.wgsl.ts), `P` (its sliders, by name)
  *  and the helpers in forces.wgsl.ts. */
-export type Param = { value: number; min: number; max: number };
+export type Param = {
+  value: number; min: number; max: number;
+  /** What drives this part of the picture: 'kick', 'notes', 'circles', 'slow random drift', or
+   *  'nothing: a fixed setting'. Say so when it is random. */
+  from: string;
+  /** What moving the slider changes, for someone who hasn't read the code. */
+  about: string;
+};
 
 type Common = {
   name: string;

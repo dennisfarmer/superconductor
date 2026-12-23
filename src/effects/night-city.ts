@@ -200,21 +200,36 @@ export const nightCity: SceneEffect = {
   look: { glow: 0.16, saturation: 1.15 },
   roles: ['plaza', 'blackout', 'tower'],
   params: {
-    traffic: { value: 1, min: 0, max: 2 },      // how many cars
-    speed: { value: 1, min: 0.25, max: 2 },     // 1: a group of cars takes the place of the next every beat
-    pulse: { value: 0.7, min: 0, max: 1 },      // how much cars surge on the beat
-    cars: { value: 1, min: 0, max: 3 },
-    lamps: { value: 1, min: 0, max: 3 },
-    windows: { value: 1, min: 0, max: 3 },
-    notes: { value: 1, min: 0, max: 3 },
-    ring: { value: 1.3, min: 0.2, max: 5 },     // seconds for a note's windows to go out
-    surge: { value: 1, min: 0, max: 3 },
-    snare: { value: 1, min: 0, max: 3 },
-    beacons: { value: 1, min: 0, max: 3 },
-    river: { value: 1, min: 0, max: 3 },
-    sleep: { value: 1, min: 0, max: 1 },        // how far the city goes to sleep in quiet passages
-    height: { value: 1, min: 0, max: 1.6 },
-    sway: { value: 70, min: 0, max: 200 },      // how far the aircraft drifts, TV pixels
+    traffic: { value: 1, min: 0, max: 2,
+      from: 'loudness over time', about: 'How many cars are on the road. More when the city is awake.' },
+    speed: { value: 1, min: 0.25, max: 2,
+      from: 'beat', about: 'How far cars drive each beat. At 1, one group of cars takes the place of the next.' },
+    pulse: { value: 0.7, min: 0, max: 1,
+      from: 'beat', about: 'How much cars surge on the beat. 0 is a steady flow.' },
+    cars: { value: 1, min: 0, max: 3,
+      from: 'nothing: a fixed setting', about: 'Brightness of the headlights and tail lights.' },
+    lamps: { value: 1, min: 0, max: 3,
+      from: 'loudness over time', about: 'Brightness of the street lamps. They dim when the city sleeps.' },
+    windows: { value: 1, min: 0, max: 3,
+      from: 'nothing: random', about: 'Brightness of ordinary windows. Which ones are lit is random.' },
+    notes: { value: 1, min: 0, max: 3,
+      from: 'notes', about: 'Brightness of the coloured blocks. Each note has its own buildings.' },
+    ring: { value: 1.3, min: 0.2, max: 5,
+      from: 'nothing: a fixed setting', about: 'How long a note\'s windows take to go out, in seconds.' },
+    surge: { value: 1, min: 0, max: 3,
+      from: 'kick', about: 'Brightness of the light that runs out from the centre along the avenues.' },
+    snare: { value: 1, min: 0, max: 3,
+      from: 'snare', about: 'Strength of the blackout and the white line that brings a district back. Which districts is random.' },
+    beacons: { value: 1, min: 0, max: 3,
+      from: 'hi-hat', about: 'Brightness of the flashing lights on tall roofs. Which ones is random.' },
+    river: { value: 1, min: 0, max: 3,
+      from: 'bass', about: 'Brightness of the lights on the river.' },
+    sleep: { value: 1, min: 0, max: 1,
+      from: 'loudness over time', about: 'How far the city goes dark in quiet passages. 0 keeps it awake.' },
+    height: { value: 1, min: 0, max: 1.6,
+      from: 'nothing: a fixed setting', about: 'How tall the buildings look.' },
+    sway: { value: 70, min: 0, max: 200,
+      from: 'slow random drift', about: 'How far the viewpoint drifts, in TV pixels. 0 holds it still.' },
   },
   state: {
     // 0 to 47: a semitone.  a: light of its windows

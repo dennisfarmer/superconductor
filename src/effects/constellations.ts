@@ -37,17 +37,28 @@ export const constellations: SceneEffect = {
   look: { glow: 0.22, saturation: 1.15 },
   roles: ['gravity', 'sun', 'void'],
   params: {
-    trace: { value: 3, min: 0.5, max: 15 },       // seconds a line takes to fade
-    fade: { value: 3, min: 0.3, max: 8 },       // seconds a star takes to fade
-    spacing: { value: 430, min: 150, max: 900 },     // how far apart a melody's stars are, TV pixels
-    stars: { value: 1, min: 0.2, max: 3 },
-    lines: { value: 1, min: 0, max: 3 },
-    spikes: { value: 1, min: 0, max: 3 },
-    dust: { value: 0.05, min: 0, max: 0.12 },
-    turn: { value: 1, min: 0, max: 4 },           // of the galaxy's arms, in 16ths of a turn per bar
-    drift: { value: 1, min: 0, max: 4 },
-    ripple: { value: 1, min: 0, max: 3 },
-    gather: { value: 1, min: 0, max: 2 },         // how far a build-up draws the stars in
+    trace: { value: 3, min: 0.5, max: 15,
+      from: 'nothing: a fixed setting', about: 'How long the lines between stars last, in seconds. Lower it if busy music looks crowded.' },
+    fade: { value: 3, min: 0.3, max: 8,
+      from: 'nothing: a fixed setting', about: 'How long a star glows after its note, in seconds.' },
+    spacing: { value: 430, min: 150, max: 900,
+      from: 'notes', about: 'How far apart stars light up when notes follow each other, in TV pixels.' },
+    stars: { value: 1, min: 0.2, max: 3,
+      from: 'notes', about: 'Brightness of the stars. A star flares when its note starts.' },
+    lines: { value: 1, min: 0, max: 3,
+      from: 'notes', about: 'Brightness of the lines that join notes heard together or in turn.' },
+    spikes: { value: 1, min: 0, max: 3,
+      from: 'notes', about: 'Length and brightness of the rays on the brightest stars.' },
+    dust: { value: 0.05, min: 0, max: 0.12,
+      from: 'loudness over time and chord', about: 'Brightness of the galaxy. The chord tints it.' },
+    turn: { value: 1, min: 0, max: 4,
+      from: 'bar', about: 'How far the arms of the galaxy turn with every bar.' },
+    drift: { value: 1, min: 0, max: 4,
+      from: 'slow random drift', about: 'How fast stars wander, and how fast things orbit gravity and void circles.' },
+    ripple: { value: 1, min: 0, max: 3,
+      from: 'kick', about: 'Strength of the ripple that pushes stars and dust outward.' },
+    gather: { value: 1, min: 0, max: 2,
+      from: 'build-up', about: 'How far stars are drawn to the middle while the music builds.' },
   },
   state: {
     count: STARS + METEORS + 1,

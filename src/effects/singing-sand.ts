@@ -9,16 +9,26 @@ export const singingSand: ParticleEffect = {
   roles: ['finger', 'shaker', 'magnet'],
   count: 700_000,
   params: {
-    settle: { value: 7, min: 1, max: 25 },        // how fast sand finds the lines, per second
-    width: { value: 9, min: 2, max: 40 },         // of the lines, TV pixels
-    detail: { value: 1, min: 0.5, max: 2 },       // more, closer lines
-    purity: { value: 3, min: 1, max: 8 },         // high: only the strongest notes shape the plate
-    creep: { value: 420, min: 0, max: 1500 },     // along the lines
-    shake: { value: 600, min: 0, max: 4000 },
-    toss: { value: 130, min: 0, max: 400 },      // kick, TV pixels
-    crack: { value: 1, min: 0, max: 3 },          // snare
-    sparkle: { value: 1, min: 0, max: 4 },        // hats
-    brightness: { value: 0.03, min: 0.005, max: 0.15 },
+    settle: { value: 7, min: 1, max: 25,
+      from: 'nothing: a fixed setting', about: 'How quickly sand moves to the still lines after the notes change.' },
+    width: { value: 9, min: 2, max: 40,
+      from: 'nothing: a fixed setting', about: 'Width of the lines of sand, in TV pixels.' },
+    detail: { value: 1, min: 0.5, max: 2,
+      from: 'chord', about: 'How many lines a figure has. The chord decides which figure it is.' },
+    purity: { value: 3, min: 1, max: 8,
+      from: 'chord', about: 'How much the strongest notes decide the figure. High: only they count. Low: all of them mix.' },
+    creep: { value: 420, min: 0, max: 1500,
+      from: 'nothing: random', about: 'How fast grains wander along the lines, each at its own random pace.' },
+    shake: { value: 600, min: 0, max: 4000,
+      from: 'loudness', about: 'How much the sand trembles where the plate moves.' },
+    toss: { value: 130, min: 0, max: 400,
+      from: 'kick', about: 'How far grains are thrown up, in TV pixels.' },
+    crack: { value: 1, min: 0, max: 3,
+      from: 'snare', about: 'Strength of the jagged white crack. It starts somewhere new, at random, each time.' },
+    sparkle: { value: 1, min: 0, max: 4,
+      from: 'hi-hat', about: 'Brightness of the single grains that glint. Which ones is random.' },
+    brightness: { value: 0.03, min: 0.005, max: 0.15,
+      from: 'nothing: a fixed setting', about: 'Brightness of the sand.' },
   },
   wgsl: /* wgsl */ `
 const PI = 3.14159265;

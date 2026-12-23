@@ -49,17 +49,28 @@ export const storm: SceneEffect = {
   look: { glow: 0.3, saturation: 1.2 },
   roles: ['rod', 'eye', 'front'],
   params: {
-    turn: { value: 1, min: 0, max: 4 },           // how fast the storm goes round
-    clouds: { value: 1, min: 0.3, max: 1.5 },     // how much of the sky they cover
-    swell: { value: 1, min: 0, max: 2.5 },        // how far the bass blows them up
-    spiral: { value: 1, min: 0, max: 2 },         // how tightly a build-up winds them
-    edges: { value: 1, min: 0, max: 4 },          // light on the clouds' rims
-    glow: { value: 1, min: 0, max: 3 },           // kicks
-    lightning: { value: 1, min: 0, max: 3 },      // snares
-    branches: { value: 1, min: 0, max: 1 },
-    rain: { value: 1, min: 0, max: 3 },           // hats
-    fires: { value: 1, min: 0, max: 3 },          // notes
-    towns: { value: 1, min: 0, max: 3 },
+    turn: { value: 1, min: 0, max: 4,
+      from: 'build-up', about: 'How fast the storm goes round. Faster while the music builds.' },
+    clouds: { value: 1, min: 0.3, max: 1.5,
+      from: 'loudness over time', about: 'How much of the sky the clouds cover. Quiet music clears it.' },
+    swell: { value: 1, min: 0, max: 2.5,
+      from: 'bass', about: 'How much the clouds swell and roll.' },
+    spiral: { value: 1, min: 0, max: 2,
+      from: 'build-up', about: 'How tightly the clouds wind into a spiral. A drop lets them go.' },
+    edges: { value: 1, min: 0, max: 4,
+      from: 'bass', about: 'Brightness of the blue light on the rims of the clouds.' },
+    glow: { value: 1, min: 0, max: 3,
+      from: 'kick', about: 'Brightness of the red glow inside a cloud. Which cloud is random.' },
+    lightning: { value: 1, min: 0, max: 3,
+      from: 'snare', about: 'Brightness of the lightning. Its path is random, unless a rod attracts it.' },
+    branches: { value: 1, min: 0, max: 1,
+      from: 'nothing: random', about: 'How many side branches the lightning has.' },
+    rain: { value: 1, min: 0, max: 3,
+      from: 'hi-hat', about: 'Brightness of the rain and its splashes, at random places.' },
+    fires: { value: 1, min: 0, max: 3,
+      from: 'notes', about: 'Brightness of the coloured sparks. The note sets their place and colour.' },
+    towns: { value: 1, min: 0, max: 3,
+      from: 'loudness over time', about: 'Brightness of the town lights below. Quiet music uncovers more of them.' },
   },
   state: {
     count: 2 * PUFFS + NOTES + GLOWS + BOLTS + SHOWERS + 18 + BOLTS * LAMPS,

@@ -11,11 +11,16 @@ export const deepInk: FluidEffect = {
   name: 'deep ink',
   params: {
     ...structuredClone(colorInk.params),            // its own sliders, not shared ones
-    layers: { value: BELOW, min: 0, max: BELOW },
-    fog: { value: 1, min: 0.2, max: 2.5 },          // how fast deeper layers sink into the dark
-    edgeCalm: { value: 1, min: 0, max: 1 },         // how much the colours agree near the edges
-    edgeLight: { value: 1, min: 0, max: 4 },        // the light along the rim
-    edgeWidth: { value: 520, min: 100, max: 1100 }, // how far in that reaches, TV pixels
+    layers: { value: BELOW, min: 0, max: BELOW,
+      from: 'nothing: a fixed setting', about: 'How many layers of ink lie below the top one.' },
+    fog: { value: 1, min: 0.2, max: 2.5,
+      from: 'nothing: a fixed setting', about: 'How quickly deeper layers turn blue and dark.' },
+    edgeCalm: { value: 1, min: 0, max: 1,
+      from: 'chord', about: 'How much all colours near the edges agree on one, which the chord chooses. For the LEDs.' },
+    edgeLight: { value: 1, min: 0, max: 4,
+      from: 'loudness over time, kick and snare', about: 'Brightness of the light along the rim. For the LEDs.' },
+    edgeWidth: { value: 520, min: 100, max: 1100,
+      from: 'nothing: a fixed setting', about: 'How far in from the edges the calm colours reach, in TV pixels.' },
   },
   wgsl: /* wgsl */ `${COLOR_INK}
 // the hue along the rim: the chord's, drifting a little from side to side

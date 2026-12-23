@@ -91,7 +91,10 @@ function drawSliders() {
     Object.assign(slider, { type: 'range', min: p.min, max: p.max, step: (p.max - p.min) / 200, value: p.value });
     value.textContent = String(+p.value.toPrecision(3));
     slider.oninput = () => { p.value = +slider.value; value.textContent = String(+p.value.toPrecision(3)); changed(); };
-    row.append(name, slider, value);
+    const about = document.createElement('small'), from = document.createElement('i');
+    from.textContent = `${/^(nothing|slow random)/.test(p.from) ? '' : '♪ '}${p.from}`.replace(/^♪ (?=.*circles)/, '● ');
+    about.append(from, ` ${p.about}`);
+    row.append(name.replace(/[A-Z]/g, c => ` ${c.toLowerCase()}`), slider, value, about);
     return row;
   }), reset);
   changed();
