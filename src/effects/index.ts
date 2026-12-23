@@ -10,8 +10,9 @@ import { loom } from './loom.ts';
 import { momentum } from './momentum.ts';
 import { nightCity } from './night-city.ts';
 import { singingSand } from './singing-sand.ts';
+import { storm } from './storm.ts';
 
 export const EFFECTS: Effect[] = [
   momentum, aquarium, aquariumBright, singingSand, loom, constellations, ferrofluid, ink, nightCity,
-  garden,
+  garden, storm,
 ];
