@@ -7,9 +7,11 @@ branch), written as code instead of node networks.
 ## Running it
 
 ```bash
-npm install      # once
-npm run dev      # then open http://localhost:9110 in Safari or Chrome and press f for full screen
+make             # starts the page and opens it in Safari: http://localhost:9110. Ctrl+C stops it
+make music       # in a second terminal: the local music server (small model), for live music
 ```
+
+`make stop` stops a page left running elsewhere, and `make test` runs the tests.
 
 Dennis uses Safari. Checked in Safari 27's engine on 2026-12-22 at 2400x1350, 60 fps: aquarium, singing sand,
 loom, ferrofluid and ink, with right-click and switching effects. The page reloads by itself when its code is
