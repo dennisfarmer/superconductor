@@ -31,8 +31,9 @@ export const reflections: SceneEffect = {
     waves: { value: 1, min: 0, max: 1.6 },
     music: { value: 1, min: 0, max: 2 },
     speed: { value: 1, min: 0, max: 3 },
-    kick: { value: 1, min: 0, max: 2 },
-    snare: { value: 1, min: 0, max: 2 },
+    pulse: { value: 1, min: 0, max: 2 },      // the ring that runs out on a kick
+    rings: { value: 1, min: 0, max: 2 },      // the steady ripples round a stone
+    crease: { value: 0, min: 0, max: 2 },     // a straight wave across the water on a snare; off, because it looks unnatural
     windows: { value: 1, min: 0, max: 1.5 },
     harmony: { value: 1, min: 0, max: 2 },
     glints: { value: 1, min: 0, max: 2 },
@@ -259,7 +260,7 @@ fn background(p: vec2f) -> vec3f {
       let out = max(r - edge, 0.);
       lull *= 1. - .75 * o.presence * exp(-out * out / 90000.);
       at -= e * min(1., edge * edge / (r * r)) * .9;
-      d += u * vec2f(.6, 1.) * o.presence * (90. + 130. * me.a.z * P.music) * sin(out * .050 - W.time * 5.) * exp(-out / 230.);
+      d += u * vec2f(.6, 1.) * o.presence * P.rings * (90. + 130. * me.a.z * P.music) * sin(out * .050 - W.time * 5.) * exp(-out / 230.);
     } else if (o.role == 1u) {
       flat_ *= 1. - o.presence * smoothstep(edge * 2.2 + 420., edge + 60., r);
     } else {
@@ -275,13 +276,13 @@ fn background(p: vec2f) -> vec3f {
   for (var k = ${KICK}u; k < ${SNARE}u; k++) {
     let s = state[k].a; let e = (p - s.zw) * vec2f(1., 1.7); let r = max(length(e), 1.);
     let x = (r - 60. - s.x * 1500.) / 120.;
-    let high = P.kick * s.y * exp(-x * x * .5 - s.x * .9);
+    let high = P.pulse * s.y * exp(-x * x * .5 - s.x * .9);
     d += e / r * vec2f(.7, 1.) * 200. * high * sin(x * 2.4); lit += high * cos(x * 2.4);
   }
   // a sharp crease for each of the last snares
   for (var k = ${SNARE}u; k < ${WAKE}u; k++) {
     let s = state[k].a; let x = (s.z * (p.x - W.size.x * .5) + W.size.x * .5 + 200. + (p.y - 1080.) * s.w - s.x * 3400.) / 95.;
-    let high = P.snare * s.y * exp(-abs(x) * 1.6 - s.x * .5);
+    let high = P.crease * s.y * exp(-abs(x) * 1.6 - s.x * .5);
     d += vec2f(-.5 * s.z, 1.) * 190. * high * x; lit += .8 * high * (1. - abs(x));
   }
   let q = p + d * flat_;
