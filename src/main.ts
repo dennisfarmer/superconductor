@@ -6,6 +6,7 @@ import { IDENTITY, solve } from './core/mapping.ts';
 import type { Mapping, Point } from './core/mapping.ts';
 import { Objects, Tracking } from './core/objects.ts';
 import type { Sighting } from './core/objects.ts';
+import { HDR_PARAMS, screenHasHdr } from './core/hdr.ts';
 import { LedPreview } from './core/led-preview.ts';
 import { LED_COUNT } from './core/leds.ts';
 import { closeMenu, openMenu } from './core/menu.ts';
@@ -22,12 +23,13 @@ import { FakeMusic } from './music/signals.ts';
 import type { MusicSource } from './music/signals.ts';
 import { SuperConductor } from './music/superconductor.ts';
 import { EFFECTS, PAGES } from './effects/index.ts';
+import { SOURCES, videoOf } from './effects/sources.ts';
 
 const options = new URLSearchParams(location.search);
 const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = el<HTMLCanvasElement>('view'), hud = el('hud'), panel = el('panel'), guide = el('guide');
 const stored = (key: string) => localStorage.getItem(key);
-let effect = EFFECTS.find(e => e.name === (options.get('effect') ?? stored('effect'))) ?? EFFECTS[0];
+let effect = EFFECTS.find(e => e.name === (options.get('effect') ?? stored('effect'))) ?? EFFECTS.find(e => e.name === 'object ink') ?? EFFECTS[0];
 const stage = new Stage<Effect>();
 stage.show(effect);
 const objects = new Objects();
@@ -66,32 +68,54 @@ function drawGuide() {
   guide.append(text);
 }
 
-// ---- where the music comes from. Browsers only start sound after a click or a key, so it starts silent.
-const TEST_SONG = '/reference/audio/test.m4a';
+// ---- where the music comes from. It starts with the first test song; ?music=beat or live for the others.
+// Unless the browser is set to allow it, sound waits for the first click or key.
+const SONGS = [      // in public/audio
+  { name: 'Don Toliver, No Idea (instrumental)', file: '/audio/test.m4a' },
+  { name: 'Don Toliver, No Pole (instrumental)', file: '/audio/test2.m4a' },
+];
 let music: MusicSource = new FakeMusic();
 const playerBar = new PlayerBar(el('player'));
 const musicPanel = new MusicPanel(el('music'), () => music instanceof SuperConductor ? music : null);
 function listen(make: () => MusicSource) { music.stop(); music = make(); el('music').hidden = !(music instanceof SuperConductor); }
 const playMadeUp = () => listen(() => new FakeMusic());
-const playFile = () => listen(() => new AudioFile('audio file', fetch(TEST_SONG).then(r => {
-  if (!r.ok || r.headers.get('content-type')?.includes('html')) throw new Error(`no ${TEST_SONG}; drop an audio file on the page instead`);
+const songOn = () => music instanceof AudioFile ? SONGS.findIndex(s => s.name === music.name) : -1;
+const playSong = ({ name, file } = SONGS[0]) => listen(() => new AudioFile(name, fetch(file).then(r => {
+  if (!r.ok || r.headers.get('content-type')?.includes('html')) throw new Error(`no ${file}; drop an audio file on the page instead`);
   return r.arrayBuffer();
 })));
 const playLive = () => { listen(() => new SuperConductor(options.get('server') ?? undefined)); musicPanel.sendAll(); };
 addEventListener('dragover', e => e.preventDefault());
 addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer?.files[0]; if (f) listen(() => new AudioFile(f.name, f.arrayBuffer())); });
-if (options.get('music') === 'file') playFile();
+for (const press of ['pointerdown', 'click', 'keydown']) addEventListener(press, () => { if (music instanceof AudioFile) music.unlock(); }, true);
 if (options.get('music') === 'live') playLive();
+else if (options.get('music') !== 'beat') playSong();
 
 // ---- sliders
 /** Every slider as the effects define it, noted before anything moves. */
-const DEFAULTS = new Map([...EFFECTS.map(e => e.params), STAGE_PARAMS].flatMap(p => Object.values<Param>(p)).map(p => [p, p.value]));
+const DEFAULTS = new Map([...EFFECTS.map(e => e.params), STAGE_PARAMS, HDR_PARAMS].flatMap(p => Object.values<Param>(p)).map(p => [p, p.value]));
 let sections = '';
+let hdr = options.has('hdr') || stored('hdr') !== null;
+/** Only the sliders for changes between effects and for circles with their own, without the effect's. */
+let onlyChanges = false;
+const CHANGES = ['seconds', 'spread', 'ragged', 'softness', 'patches', 'onBeat', 'warmUp'];
+const stageGroup = (changes: boolean) => Object.fromEntries(Object.entries<Param>(STAGE_PARAMS).filter(([name]) => CHANGES.includes(name) === changes));
+const STAGE_GROUPS: [string, Record<string, Param>][] = [['transitions between effects', stageGroup(true)], ['circles with their own effect', stageGroup(false)]];
+/** What the panel shows: every effect on the screen, the background first, then what belongs to all. */
+function sliderGroups(): [string, Record<string, Param>][] {
+  if (onlyChanges) return STAGE_GROUPS;
+  const own = new Set([...stage.areas.values()].flatMap(a => a.want && a.want !== effect ? [a.want] : []));
+  return [[effect.name, effect.params], ...[...own].map(e => [`${e.name} (circles)`, e.params] as [string, Record<string, Param>]), ...STAGE_GROUPS, ...(hdr ? [['HDR', HDR_PARAMS] as [string, Record<string, Param>]] : [])];
+}
+/** Opens the panel with these sliders, or closes it if they are what it shows. */
+function toggleSliders(changes: boolean) {
+  panel.hidden = !panel.hidden && onlyChanges === changes;
+  onlyChanges = changes;
+  if (!panel.hidden) { drawSliders(); panel.scrollTop = 0; }
+}
 
 function drawSliders() {
-  // of every effect on the screen, the background first, then those that belong to all
-  const own = [...stage.areas.values()].flatMap(a => a.want && a.want !== effect ? [a.want] : []);
-  const groups: [string, Record<string, Param>][] = [[effect.name, effect.params], ...[...new Set(own)].map(e => [`${e.name} (circles)`, e.params] as [string, Record<string, Param>]), ['changes and circles with their own effect', STAGE_PARAMS]];
+  const groups = sliderGroups();
   const params = groups.flatMap(([, p]) => Object.entries(p)), reset = document.createElement('button');
   const changed = () => { reset.disabled = params.every(([, p]) => p.value === DEFAULTS.get(p)); };
   reset.textContent = 'reset to defaults';
@@ -113,8 +137,7 @@ function drawSliders() {
 }
 /** Draws them again if other effects are on the screen now. */
 function checkSliders() {
-  const own = [...new Set([...stage.areas.values()].flatMap(a => a.want && a.want !== effect ? [a.want] : []))];
-  if (!panel.hidden && sections !== [effect.name, ...own.map(e => `${e.name} (circles)`), 'changes and circles with their own effect'].join()) drawSliders();
+  if (!panel.hidden && sections !== sliderGroups().map(([name]) => name).join()) drawSliders();
 }
 drawSliders();
 
@@ -128,6 +151,15 @@ function show(what: 'text' | 'circles', on: boolean) {
 function applyShown() { hud.hidden = !shown.text; el('points').classList.toggle('bare', !shown.circles); }
 applyShown();
 
+/** An effect's name for `write`, underlined if it is the one that is on. */
+const nameOf = (e: Effect) => e === effect ? `\u0001${e.name}\u0001` : e.name;
+/** Puts text on the page, underlining what stands between two \u0001. */
+function write(to: HTMLElement, text: string) {
+  to.replaceChildren(...text.split('\u0001').map((part, i) => {
+    if (i % 2 === 0) return part;
+    const u = document.createElement('u'); u.textContent = part; return u;
+  }));
+}
 const KEYED = withKeys(PAGES);
 let page = pageOf(PAGES, effect), noticeTimer = 0;
 const pageName = () => `${KEYED[page].name} (page ${page + 1} of ${KEYED.length})`;
@@ -136,13 +168,19 @@ const pageName = () => `${KEYED[page].name} (page ${page + 1} of ${KEYED.length}
 function turnPage() {
   const notice = el('notice');
   if (!notice.hidden) page = nextPage(page, KEYED.length);
-  notice.textContent = `${pageName()}\n\n${KEYED[page].effects.map((e, i) => `${i + 1}  ${e.name}`).join('\n')}\n\n0  next page\n9  view all`;
+  write(notice, `${pageName()}\n\n${KEYED[page].effects.map((e, i) => `${i + 1}  ${nameOf(e)}`).join('\n')}\n\n0  next page\n9  view all`);
   notice.hidden = false;
   clearTimeout(noticeTimer);
   noticeTimer = window.setTimeout(() => { hideNotice(); page = pageOf(PAGES, effect, page); }, 3000);
 }
 function hideNotice() { clearTimeout(noticeTimer); el('notice').hidden = true; }
-const overview = new Overview(el('overview'), PAGES, e => use(e.name));
+const overview = new Overview(el('overview'), PAGES, e => use(e.name), e => ({ url: videoOf(e.name), at: SOURCES[e.name]?.at }));
+/** Opens the video the background effect was modelled on, at the right moment. */
+function showSource() {
+  const url = videoOf(effect.name);
+  if (url) window.open(url, '_blank', 'noopener');
+  else say(SOURCES[effect.name] ? `${effect.name} is after ${SOURCES[effect.name].what}` : `${effect.name} wasn't modelled on a video`);
+}
 const viewAll = () => { closeMenu(); hideNotice(); overview.toggle(effect); };
 
 // ---- objects with an effect of their own: one chosen for a circle, or with `ownOn` one for each object
@@ -170,6 +208,14 @@ function showLeds(on: boolean) {
 }
 showLeds(leds);
 
+/** Light beyond the white of the page, on a screen that can show it. */
+function setHdr(on: boolean) {
+  hdr = on && (current?.setHdr(true) ?? true);
+  if (!on) current?.setHdr(false);
+  if (hdr) localStorage.setItem('hdr', '1'); else localStorage.removeItem('hdr');
+  say(!on ? 'HDR off' : !hdr ? "This browser can't show HDR" : screenHasHdr() ? 'HDR on' : 'HDR on, but this screen only shows SDR');
+}
+
 /** Changes the background, in place, so the music, circles and tracking carry on. */
 function use(name: string) {
   hideNotice();
@@ -184,7 +230,6 @@ function use(name: string) {
   stage.show(effect);
   setOwn();
   drawSliders();
-  points.refresh();
 }
 const setDemo = (on: boolean) => { demo = on; if (!on) objects.update('demo', [], 1); };
 const fullScreen = () => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
@@ -195,8 +240,10 @@ const backgroundMenu = (): Item[] => [
   ...KEYED[page].effects.map((e, i) => ({ label: e.name, keys: String(i + 1), checked: e === effect, run: () => use(e.name) })),
   { label: 'next page', keys: '0', run: () => { page = nextPage(page, KEYED.length); openMenu(menuAt.x, menuAt.y, backgroundMenu()); } },
   { label: 'view all', keys: '9', run: viewAll },
+  ...(videoOf(effect.name) ? [{ label: `its inspiration on YouTube, ${SOURCES[effect.name].at}`, keys: 'Y', run: showSource }] : []),
   { heading: 'music' },
-  { label: 'audio file (or drop one here)', keys: 'A', checked: music instanceof AudioFile, run: playFile },
+  ...SONGS.map((s, i) => ({ label: s.name, keys: i === (songOn() + 1) % SONGS.length ? 'A' : '', checked: i === songOn(), run: () => playSong(s) })),
+  { label: 'any audio file', keys: 'drop it here', checked: music instanceof AudioFile && songOn() < 0 },
   { label: 'SuperConductor, live', keys: 'S', checked: music instanceof SuperConductor, run: playLive },
   { label: 'made-up beat', keys: 'B', checked: music instanceof FakeMusic, run: playMadeUp },
   { label: 'pause', keys: 'space', run: () => music.pause() },
@@ -204,8 +251,10 @@ const backgroundMenu = (): Item[] => [
   { heading: 'show' },
   { label: 'debug text', keys: 'T', checked: shown.text, run: () => show('text', !shown.text) },
   { label: 'circles', keys: 'R', checked: shown.circles, run: () => show('circles', !shown.circles) },
-  { label: 'sliders', keys: 'P', checked: !panel.hidden, run: () => { panel.hidden = !panel.hidden; } },
+  { label: 'sliders', keys: 'P', checked: !panel.hidden && !onlyChanges, run: () => toggleSliders(false) },
+  { label: 'transition sliders', keys: 'E', checked: !panel.hidden && onlyChanges, run: () => toggleSliders(true) },
   { label: 'LED preview', keys: 'L', checked: leds, run: () => showLeds(!leds) },
+  { label: 'HDR', keys: 'H', checked: hdr, run: () => setHdr(!hdr) },
   { label: 'every object its own effect', keys: 'O', checked: ownOn, run: () => setOwn(!ownOn) },
   { label: 'demo objects', keys: 'D', checked: demo, run: () => setDemo(!demo) },
   { label: 'full screen', keys: 'F', checked: !!document.fullscreenElement, run: fullScreen },
@@ -242,14 +291,17 @@ addEventListener('keydown', e => {
   if (key === 'Escape') { closeMenu(); overview.toggle(effect, false); }
   else if (key === '9') viewAll();
   else if (key === 'm') { if (!closeMenu()) { Object.assign(menuAt, { x: innerWidth / 2 - 130, y: innerHeight / 8 }); openMenu(menuAt.x, menuAt.y, backgroundMenu()); } }
-  else if (key === 'a') playFile();
+  else if (key === 'y') showSource();
+  else if (key === 'a') playSong(SONGS[(songOn() + 1) % SONGS.length]);      // the next one, or the first
   else if (key === 's') playLive();
   else if (key === 'b') playMadeUp();
   else if (key === ' ' && !captured) { e.preventDefault(); music.pause(); }
   else if ((key === 'ArrowLeft' || key === 'ArrowRight') && music instanceof AudioFile) { e.preventDefault(); music.seek(music.position + (key === 'ArrowLeft' ? -5 : 5)); }
-  else if (key === 'p') panel.hidden = !panel.hidden;
+  else if (key === 'p') toggleSliders(false);
+  else if (key === 'e') toggleSliders(true);
   else if (key === 't') show('text', !shown.text);
   else if (key === 'l') showLeds(!leds);
+  else if (key === 'h') setHdr(!hdr);
   else if (key === 'r') show('circles', !shown.circles);
   else if (key === 'd') setDemo(!demo);
   else if (key === 'o') setOwn(!ownOn);
@@ -274,6 +326,7 @@ if (import.meta.env.DEV) Object.assign(window, { debug: { freeze: () => { frozen
 async function start() {
   const engine = await Engine.create(canvas, stage);
   current = engine;
+  if (hdr) hdr = engine.setHdr(true);
   rehearsed = engine.rehearse(EFFECTS);
   let size = '', last = performance.now(), fps = 60, checked = 0;
   void engine.lost.then(info => {
@@ -293,6 +346,7 @@ async function start() {
     if (size !== `${w}x${h}`) { size = `${w}x${h}`; canvas.width = w; canvas.height = h; engine.resize(w, h); }
     if (demo) objects.update('demo', demoObjects(t), dt);
     points.send(objects, dt);
+    el('sound').hidden = !(music instanceof AudioFile && music.blocked);
     playerBar.update(music instanceof AudioFile ? music : null, shown.text);
     objects.step(dt);
     if (now - checked > 500) {
@@ -300,7 +354,7 @@ async function start() {
       engine.setQuality(nextCount(engine.quality, 1, engine.gpuMs));
       drawGuide();
       checkSliders();
-      hud.textContent = `${effect.name}${[...new Set([...stage.areas.values()].flatMap(a => a.want ? [a.want.name] : []))].map(n => ` + ${n}`).join('')}  ${size}  ${fps.toFixed(0)} fps
+      write(hud, `${nameOf(effect)}${[...new Set([...stage.areas.values()].flatMap(a => a.want ? [a.want.name] : []))].map(n => ` + ${n}`).join('')}  ${size}  ${fps.toFixed(0)} fps
 GPU ${engine.gpuMs ? engine.gpuMs.toFixed(1) : '?'} ms (aim ${TARGET_MS}, limit ${LIMIT_MS})  quality ${(engine.quality * 100).toFixed(0)}%
 ${music.name}: ${music.status}
 tracking ${tracking.connected ? `${tracking.rate.toFixed(0)}/s, ${tracking.raw.length} objects` : 'not connected'}${demo ? '  demo objects' : ''}
@@ -313,9 +367,11 @@ right-click   remove it, role,    d  demo objects
 right-click   menu (or m)         f  full screen
  elsewhere                        backspace  remove all circles
 o  every object its own effect${ownOn ? ' (on)' : ''}
-a  audio file    s  SuperConductor, live    b  made-up beat    space  pause    ←→  5 s
+e  sliders for transitions between effects
+a  next test song    s  SuperConductor, live    b  made-up beat    space  pause    ←→  5 s
 l  preview of the LED lights round the table (${LED_COUNT})
-${pageName()}:  ${KEYED[page].effects.map((e, i) => `${i + 1} ${e.name}`).join('   ')}   0 next page   9 view all`;
+h  HDR${hdr ? screenHasHdr() ? ' (on)' : ' (on, but this screen only shows SDR)' : ''}
+${pageName()}:  ${KEYED[page].effects.map((e, i) => `${i + 1} ${nameOf(e)}`).join('   ')}   0 next page   9 view all`);
     }
     engine.ledsOn = leds;
     if (leds) ledPreview.draw(engine.leds.colors);

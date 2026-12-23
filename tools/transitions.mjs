@@ -105,7 +105,7 @@ try {
   };
   await send('Runtime.enable'); await send('Page.enable');
   await send('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
-  await send('Page.navigate', { url: `${url}/?clean&effect=ferrofluid` });
+  await send('Page.navigate', { url: `${url}/?clean&music=beat&effect=ferrofluid` });
   await new Promise(done => setTimeout(done, 1500));
   const { result, exceptionDetails } = await send('Runtime.evaluate', { expression: `(${check})(${JSON.stringify(only)})`, awaitPromise: true, returnByValue: true });
   if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);

@@ -115,6 +115,8 @@ Ink whose colours follow the harmony and flow into each other, floating at three
 
 Marbled fabric that fills the picture: orange and violet paint on water, printed on silk that lies in slow folds. The cloth itself has no edge and nothing lies on it.
 
+After: [Rhythm X, WGI World Championships 2023: the marbled mat and silk, at 4:50](https://www.youtube.com/watch?v=bjjwVKMnIRg&t=290s).
+
 `src/effects/marbled-silk.ts`, kind `fluid`. Circles act as: drag, lift, spin.
 
 | Slider | Driven by | What it changes | Default |
@@ -141,6 +143,8 @@ Marbled fabric that fills the picture: orange and violet paint on water, printed
 ![shifting silk](../public/thumbs/shifting-silk.jpg)
 
 `marbled silk` in which the gold stays gold and its second colour, violet there, never stops changing.
+
+After: [Rhythm X, WGI World Championships 2023: the marbled mat and silk, at 4:50](https://www.youtube.com/watch?v=bjjwVKMnIRg&t=290s).
 
 `src/effects/shifting-silk.ts`, kind `fluid`. Circles act as: drag, lift, spin.
 
@@ -170,6 +174,8 @@ Marbled fabric that fills the picture: orange and violet paint on water, printed
 ![molten mirror](../public/thumbs/molten-mirror.jpg)
 
 Marbled paint that is also a mirror: "reflections" and "marbled silk" as one surface.
+
+After: [Rhythm X, WGI World Championships 2023: the marbled mat and silk, at 4:50](https://www.youtube.com/watch?v=bjjwVKMnIRg&t=290s).
 
 `src/effects/molten-mirror.ts`, kind `fluid`. Circles act as: drag, calm, lift, twist.
 
@@ -201,6 +207,8 @@ Marbled paint that is also a mirror: "reflections" and "marbled silk" as one sur
 ![reflections](../public/thumbs/reflections.jpg)
 
 The cover of Bishop's "Pattern Recognition and Machine Learning": an orange building mirrored in rippling water. Nothing here is a picture. `scene` paints a plain facade (wall, brown band, windows, silver pipes, patches of sky), and every pixel looks it up at its own place plus the slope of the water there. Where the slope changes fast the lookup folds back on itself, and that alone makes the ovals, nested rings and packs of fine lines.
+
+After: the cover of Bishop, "Pattern Recognition and Machine Learning".
 
 `src/effects/reflections.ts`, kind `scene`. Circles act as: stone, calm, breeze.
 
@@ -719,6 +727,8 @@ A projected figure of light, turning above its projector. Every eight bars it fo
 
 A large monitor set into a table, showing a green computerized map, after the Underfoot Monitor of the Ranger Union in Pokemon Ranger: Shadows of Almia. Objects raise land, drawn in contour lines, and each opens a window with an enlarged view of its land and its measurements. Notes light the contour of their height, low notes in the sea and high ones on the summits, and kicks run uphill.
 
+After: [Pokemon Ranger: Shadows of Almia: the Underfoot Monitor of the Ranger Union, at 13:39](https://www.youtube.com/watch?v=PODL3z7ORoI&t=819s).
+
 `src/effects/survey-map.ts`, kind `fluid`. Circles act as: land, trench, atoll.
 
 | Slider | Driven by | What it changes | Default |
@@ -747,6 +757,8 @@ A large monitor set into a table, showing a green computerized map, after the Un
 
 A sea chart in which every object sends out waves of its own colour, one for each beat. They bend with the depth of the water, cross each other in woven patterns, and light up the hills when they run ashore.
 
+After: [Pokemon Ranger: Shadows of Almia: the Underfoot Monitor of the Ranger Union, at 13:39](https://www.youtube.com/watch?v=PODL3z7ORoI&t=819s).
+
 `src/effects/color-tides.ts`, kind `fluid`. Circles act as: land, trench, atoll.
 
 | Slider | Driven by | What it changes | Default |
@@ -772,6 +784,8 @@ A sea chart in which every object sends out waves of its own colour, one for eac
 ![territories](../public/thumbs/territories.jpg)
 
 A strategic map: every object holds a territory, marked with a pattern and colour of its own. Each one grows with its part of the spectrum, so the borders push back and forth with the music, and they flash where a snare hits.
+
+After: [Pokemon Ranger: Shadows of Almia: the Underfoot Monitor of the Ranger Union, at 13:39](https://www.youtube.com/watch?v=PODL3z7ORoI&t=819s).
 
 `src/effects/territories.ts`, kind `fluid`. Circles act as: land, trench, atoll.
 
@@ -799,6 +813,8 @@ A strategic map: every object holds a territory, marked with a pattern and colou
 
 An unknown sea floor in the dark. Every object is a ship that sends out a ping on every other beat, and only where one passes does the ground show, as points measured by an echo sounder, coloured by their depth. Then it fades again.
 
+After: [Pokemon Ranger: Shadows of Almia: the Underfoot Monitor of the Ranger Union, at 13:39](https://www.youtube.com/watch?v=PODL3z7ORoI&t=819s).
+
 `src/effects/sonar-map.ts`, kind `fluid`. Circles act as: land, trench, atoll.
 
 | Slider | Driven by | What it changes | Default |
@@ -824,6 +840,8 @@ An unknown sea floor in the dark. Every object is a ship that sends out a ping o
 ![storm map](../public/thumbs/storm-map.jpg)
 
 A weather map. Every object is the centre of a low: a storm that turns over the land it has raised and winds rain round itself, measured by radar in coarse squares. Isobars close round the centres and arrows show the wind. The rain is carried by a real flow, so storms that come close tear at each other.
+
+After: [Pokemon Ranger: Shadows of Almia: the Underfoot Monitor of the Ranger Union, at 13:39](https://www.youtube.com/watch?v=PODL3z7ORoI&t=819s).
 
 `src/effects/storm-map.ts`, kind `fluid`. Circles act as: land, trench, atoll.
 
@@ -852,6 +870,8 @@ A weather map. Every object is the centre of a low: a storm that turns over the 
 
 The land measured in rows: every line is one profile through the ground, seen at a slant, and hides what lies behind it. Notes shake the rows of their height, and every kick is an earthquake that starts below the objects.
 
+After: [Pokemon Ranger: Shadows of Almia: the Underfoot Monitor of the Ranger Union, at 13:39](https://www.youtube.com/watch?v=PODL3z7ORoI&t=819s).
+
 `src/effects/ridge-map.ts`, kind `fluid`. Circles act as: land, trench, atoll.
 
 | Slider | Driven by | What it changes | Default |
@@ -876,6 +896,8 @@ The land measured in rows: every line is one profile through the ground, seen at
 ![hex map](../public/thumbs/hex-map.jpg)
 
 A map of raised hexagonal tiles, like the board of a strategy table. Land stands up in steps, and each object sends waves of its own colour from tile to tile. Where the waves of two objects meet, the tiles take turns.
+
+After: [Pokemon Ranger: Shadows of Almia: the Underfoot Monitor of the Ranger Union, at 13:39](https://www.youtube.com/watch?v=PODL3z7ORoI&t=819s).
 
 `src/effects/hex-map.ts`, kind `fluid`. Circles act as: land, trench, atoll.
 
@@ -905,6 +927,8 @@ A map of raised hexagonal tiles, like the board of a strategy table. Land stands
 
 The scene of an indoor percussion show (Rhythm X, 2023) from above: a marbled floor mat with silk of the same pattern over it. `marbled-silk` is only the fabric. The mat is paint on water, and the silk lifts into domes wherever something is under it.
 
+After: [Rhythm X, WGI World Championships 2023: the marbled mat and silk, at 4:50](https://www.youtube.com/watch?v=bjjwVKMnIRg&t=290s).
+
 `src/effects/rhythm-x.ts`, kind `fluid`. Circles act as: performer, lift, spin.
 
 | Slider | Driven by | What it changes | Default |
@@ -930,6 +954,8 @@ The scene of an indoor percussion show (Rhythm X, 2023) from above: a marbled fl
 
 A bright Frutiger Aero aquarium from the side: sunlit aqua water, glossy fish and bubbles, swooshes of light and bright green plants. Fish school with their own kind and react to objects by role.
 
+After: [the Frutiger Aero style, at 0:00](https://www.youtube.com/watch?v=CvDACkw4aGs&t=0s).
+
 `src/effects/aquarium-bright.ts`, kind `scene`. Circles act as: food, predator, bubbles, light.
 
 | Slider | Driven by | What it changes | Default |
@@ -948,6 +974,8 @@ A bright Frutiger Aero aquarium from the side: sunlit aqua water, glossy fish an
 ![ranger union](../public/thumbs/ranger-union.jpg)
 
 The Underfoot Monitor of the Ranger Union in Pokemon Ranger: Shadows of Almia, redrawn: a floor that is one large screen, between grey walls with blue lamps, in the colours and the coarse pixels of the Nintendo DS. Every so often the briefing opens over the map. Objects raise hills in the contour lines and open a small window of their own.
+
+After: [Pokemon Ranger: Shadows of Almia: the Underfoot Monitor of the Ranger Union, at 13:39](https://www.youtube.com/watch?v=PODL3z7ORoI&t=819s).
 
 `src/effects/ranger-union.ts`, kind `fluid`. Circles act as: land, trench, atoll.
 

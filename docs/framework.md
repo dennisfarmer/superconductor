@@ -79,7 +79,9 @@ and the mixer gives every pixel a share of each.
   the objects. `stage.show(effect, { seconds: 12, spread: 0 })` overrides the sliders once.
 - **Round an object:** `stage.choose(key, effect)`, or null to take it away. `stage.auto = [effects]` gives every object
   one by itself. An effect only notices the objects that have it; the background notices all (`behind`).
-- **Sliders:** `STAGE_PARAMS` in `stage.ts`, shown with `p` under the effect's own.
+- **HDR** (`h`, `hdr.ts`): only the last step in `engine.ts` knows about it, so every effect has it. Light up to 0.6 looks the same
+  as without; above that it goes on past white. Measured over 12 effects, highlights (the top 1-2%) are mostly at 1 to 2.5.
+- **Sliders:** `STAGE_PARAMS` in `stage.ts`, shown with `e`, and with `p` under the effect's own.
 
 What keeps it free of glitches. Please keep these true:
 
@@ -111,7 +113,8 @@ but still simulated everywhere. Above 6 ms the quality drops as usual. Not measu
    ```bash
    node tools/screenshot.mjs "http://localhost:9110/?effect=NAME" out.png 10 '[{"x":0.3,"y":0.4,"radius":0.04,"role":0}]'
    ```
-5. `make thumbnails NAME="its name"` and `make docs`.
+5. If it is modelled on a video, picture or place, add that to `src/effects/sources.ts`, with the link and the time.
+6. `make thumbnails NAME="its name"` and `make docs`.
 
 ## Things already learned
 

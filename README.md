@@ -7,13 +7,15 @@ branch), written as code instead of node networks.
 ## Running it
 
 ```bash
-make             # starts the page and opens it in Safari: http://localhost:9110. Ctrl+C stops it
+make             # starts the page and opens it in Chrome, playing the test song: http://localhost:9110. Ctrl+C stops it
+make safari      # the same in Safari
 make music       # in a second terminal: the local music server (small model), for live music
 ```
 
-`make stop` stops a page left running elsewhere, and `make test` runs the tests.
+`make` keeps running until Ctrl+C. If the page already runs in another terminal, it moves to this one. `make stop`
+stops one left running elsewhere, and `make test` runs the tests.
 
-Dennis uses Safari. Checked in Safari 27's engine on 2026-12-22 at 2400x1350, 60 fps: aquarium, singing sand,
+Chrome is the default. Checked in Safari 27's engine on 2026-12-22 at 2400x1350, 60 fps: aquarium, singing sand,
 loom, ferrofluid and ink, with right-click and switching effects. The page reloads by itself when its code is
 edited, which stops the music. The benchmarks and GPU budget were measured in Chrome. Open one copy at a
 time: two compete for the GPU.
@@ -21,28 +23,41 @@ time: two compete for the GPU.
 New here? Start with [HANDOFF.md](HANDOFF.md). All effects, with pictures and sliders: [docs/effects.md](docs/effects.md).
 
 **Music:** press **s** for the local SuperConductor (start it with `make server` in `superconductor_server`; a
-panel sets prompts, temperature and tempo), **a** for the test song or drop any audio file on the page, **b** for a
+panel sets prompts, temperature and tempo), **a** for the test songs (press again for the next one; the menu lists them) or drop any audio file on the page, **b** for a
 silent made-up beat, **space** to pause. An audio file has a bar at the bottom to pause and
 jump around in it (**←** and **→** move 5 s); **t** hides it with the debug text. The server has one player at a time, so the Tracking page's sound and the
-Playback app have to be off. The test song is `reference/audio/test.m4a`, which git ignores.
+Playback app have to be off. The test songs are instrumentals of Don Toliver's
+"No Idea" (`public/audio/test.m4a`, [YouTube](https://www.youtube.com/watch?v=4us1P_eJOsw)), which plays first, and "No Pole"
+(`test2.m4a`, [YouTube](https://www.youtube.com/watch?v=cxkYt6_-w1o)). Add more in `SONGS` in `src/main.ts`.
+
+**Sound at the start:** the page starts with the first test song. `make` opens it in Chrome with a profile of its own (`var/chrome`)
+that may play sound right away. Any other browser, Safari included, waits for the first click or key press, and the
+page says so. On 2026-12-23 Dennis heard nothing in Safari; the cause isn't known yet, so use Chrome.
+
+**Windows:** the same `make` works, with Node.js, Google Chrome and GNU make installed (not tried on a Windows machine yet).
+`make safari`, `make thumbnails` and the music server (`make music`) don't work there.
 
 | Input | Does |
 |---|---|
 | Click / drag / scroll | Add a **circle** (a stand-in for a tracked object) / move it / resize it |
 | Right-click a circle | Remove it, change what it **acts as** (food, predator, push, pull ...), or give it an effect of its own |
 | Right-click elsewhere, Control-click, or `m` | Menu: everything, with its shortcut key |
-| `1` to `8` | Choose an effect from the current page; the music keeps playing. The old one changes into it over 5 s, starting on a beat; `p` has the sliders for that |
+| `1` to `8` | Choose an effect from the current page; the music keeps playing. The old one changes into it over 5 s, starting on a beat; `e` has the sliders for that |
 | `0` | Shows the current page of effects; press again for the next ones. It starts over once the list fades |
 | `9` | View all: every effect with a picture. Click one, or press `9` again to close. The extras (rhythm_x, aquarium bright) are only here |
 | `o` | Every object its own effect, circles and tracked objects alike. It opens round the object, moves with it and closes when it leaves |
 | `t` / `r` | Hide the text / the circles (they still work) |
 | `l` | Preview of the LED strip under the table: its light on the floor, from the picture's edge |
-| `p` / `d` | Sliders, with a button to reset them / two objects that move by themselves |
+| `h` | HDR on or off: the brightest light goes beyond white, on a screen that can show it. Off at first |
+| `p` / `e` | Sliders of the effects on screen, with a button to reset them / only those for transitions and circles with their own effect |
+| `y` | Opens the video an effect was modelled on, at the right moment, if there is one. In view all (`9`) the extras show it as ▶ and a time. The list is `src/effects/sources.ts` |
+| `d` | Two objects that move by themselves |
 | `c` | Match the camera to the screen (below) |
 | `f` / backspace | Full screen / remove all circles |
 
 Circles, their roles and own effects, the background effect and what is hidden are remembered between visits.
-Address options: `?effect=name`, `?clean` (no text or circles), `?demo`, `?own` (like `o`), `?tracking=ws://host:port/path`.
+The first visit starts with object ink. Circles are labelled musiccoca1, musiccoca2 and so on; right-click one to see what it acts as.
+Address options: `?effect=name`, `?clean` (no text or circles), `?demo`, `?own` (like `o`), `?hdr`, `?music=beat` or `live`, `?tracking=ws://host:port/path`.
 `npm test` runs the unit tests, `npm run check` the types. `npm run fake-tracking` imitates the
 client's tracking on port 9111.
 
@@ -104,6 +119,8 @@ What the TV reports with that mode on:
 
 **HDR:** the TV accepts 4K60 HDR, but it hasn't been tried. At 4K60, HDMI 2.0 has no room for
 10-bit RGB, so HDR uses reduced colour resolution (4:2:2 or 4:2:0). The plan is SDR.
+The page has an HDR mode (`h`, `src/core/hdr.ts`), off by default. On 2026-12-23 macOS reported HDR range for the MacBook's
+own screen and none for the ASUS VG34V. Not tried on the TV, and its cost on the Mac mini isn't measured.
 
 The TV's raw EDID with the 2.0 mode on, to compare against if something changes:
 

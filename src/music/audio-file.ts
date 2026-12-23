@@ -15,8 +15,9 @@ export class AudioFile implements MusicSource {
   private audio: AudioBuffer | null = null;
   private player: AudioBufferSourceNode | null = null;
   private started = 0;
+  private wanted = true;       // false once it is paused on purpose
 
-  /** Call this from a click or a key press: browsers don't start sound otherwise. */
+  /** Outside a click or a key press the browser may hold the sound back; `unlock` starts it then. */
   constructor(name: string, file: Promise<ArrayBuffer>) {
     this.name = name;
     void this.context.resume();
@@ -46,12 +47,19 @@ export class AudioFile implements MusicSource {
     this.started = this.context.currentTime - at;
   }
 
-  pause() { void (this.context.state === 'running' ? this.context.suspend() : this.context.resume()); }
+  pause() {
+    this.wanted = !this.playing;
+    void (this.wanted ? this.context.resume() : this.context.suspend());
+  }
+  /** Loaded, but the browser wants a click or a key press before it plays sound. */
+  get blocked() { return this.wanted && !!this.audio && !this.playing; }
+  /** Call this from a click or a key press. Does nothing if it plays, or was paused on purpose. */
+  unlock() { if (this.wanted && !this.playing) void this.context.resume(); }
   stop() { void this.context.close(); }
 
   read(dt: number): Signals {
     if (!this.analyser) return this.shaper.out;
-    if (this.context.state !== 'running') { this.status = 'paused (space to play)'; return this.shaper.rest(dt); }
+    if (this.context.state !== 'running') { this.status = this.wanted ? 'click or press a key for sound' : 'paused (space to play)'; return this.shaper.rest(dt); }
     this.analyser.getFloatTimeDomainData(this.samples);
     this.shaper.apply(this.analyzer.read(this.samples, dt), dt);
     const t = this.position, { beats, bpm, first } = this.grid;

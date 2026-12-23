@@ -15,15 +15,15 @@ It is separate from the older TouchDesigner route (`touchdesigner` and `playback
 ## Start it
 
 ```bash
-make            # the page, http://localhost:9110, opens in Safari
+make            # the page, http://localhost:9110, opens in Chrome (make safari for Safari)
 make music      # second terminal: local music server, small model (then press s in the page)
 ```
 
-Press **a** for the test song, **9** for all effects, **right-click** or **m** for the menu with every key, **p** for
-sliders (each says what it does and what drives it), **l** for the LED preview, **t** and **r** to hide text and circles.
+The test song plays at the start (Safari needs a click or a key first, and may still be silent: README). Press **a** for the next one, **9** for all effects, **right-click** or **m** for the menu with every key, **p** for
+sliders (each says what it does and what drives it), **e** for the transition sliders, **l** for the LED preview, **t** and **r** to hide text and circles.
 
-The test song, reference pictures and video are in `reference/`, which git ignores: they are only on Dennis's MacBook. On
-another machine, drop any audio file on the page.
+The test songs are in `public/audio/`. Reference pictures and video are in `reference/`, which git ignores: they are only on
+Dennis's MacBook.
 
 ## Where things are
 

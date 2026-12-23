@@ -22,24 +22,28 @@
   #points { position: absolute; inset: 0; }
   .point { position: absolute; aspect-ratio: 1; box-sizing: border-box; border: 2px solid; border-radius: 50%; translate: -50% -50%; cursor: grab; touch-action: none; }
   .point:active { cursor: grabbing; }
-  .point::after { content: attr(data-role); position: absolute; top: 100%; left: 50%; translate: -50% 4px; color: #fff; text-shadow: 0 0 4px #000; font: 13px ui-monospace, monospace; pointer-events: none; }
+  .point::after { content: attr(data-label); position: absolute; top: 100%; left: 50%; translate: -50% 4px; color: #fff; text-shadow: 0 0 4px #000; font: 13px ui-monospace, monospace; pointer-events: none; }
   #points.bare .point { border-color: transparent !important; }
   #points.bare .point::after { content: none; }
   #hud { text-shadow: 0 0 4px #000; color: #ddd; }
+  #hud u, #notice u { color: #ffb648; text-decoration-thickness: 2px; text-underline-offset: 4px; }
   #player { position: fixed; left: 50%; bottom: 16px; translate: -50% 0; width: min(760px, 60vw); display: grid; grid-template-columns: 44px 1fr auto; gap: 12px; align-items: center; padding: 8px 14px; border-radius: 8px; background: #000b; color: #ccc; font: 14px ui-monospace, monospace; }
   #player button { height: 30px; border: 0; border-radius: 6px; background: #ffffff1c; color: #eee; font-size: 13px; }
   #player input { width: 100%; }
   #overview { position: fixed; inset: 0; overflow: hidden; display: grid; grid-auto-rows: minmax(0, 1fr); gap: 2px; background: #050506; font: var(--text) ui-monospace, monospace; }
   #overview button { position: relative; min-width: 0; min-height: 0; padding: 0; border: 0; background: #15161a; color: #eee; font: inherit; text-align: left; overflow: hidden; cursor: pointer; }
-  #overview button:hover::after, #overview button:focus-visible::after, #overview .current::after { content: ''; position: absolute; inset: 0; border: 3px solid #ffb648; }
+  #overview button:hover::after, #overview button:focus-visible::after, #overview .current::after { content: ''; position: absolute; inset: 0; border: 3px solid #ffb648; pointer-events: none; }
   #overview button:hover::after, #overview button:focus-visible::after { border-color: #6aa0ff; }
   #overview button:focus-visible { outline: 0; }
   #overview img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   #overview span, #overview kbd, #overview h2 { position: absolute; margin: 0; padding: .2em .5em; background: #000a; font: inherit; white-space: nowrap; }
   #overview span { left: 0; right: 0; bottom: 0; padding-right: 2.6em; overflow: hidden; text-overflow: ellipsis; border-bottom: 2px solid hsl(var(--hue) 70% 60%); }
   #overview kbd { right: 0; bottom: 2px; background: none; color: #b9bfc8; }
+  #overview kbd.source { color: #ffb648; }
+  #overview kbd.source:hover { color: #fff; text-decoration: underline; }
   #overview h2 { left: 0; top: 0; background: hsl(var(--hue) 70% 70%); color: #000; }
   #notice { position: fixed; left: 50%; top: 50%; translate: -50% -50%; padding: 22px 34px; border-radius: 10px; background: #000c; color: #ddd; font: 22px/1.5 ui-monospace, monospace; white-space: pre; pointer-events: none; }
+  #sound { position: fixed; left: 50%; bottom: 76px; translate: -50% 0; padding: 10px 22px; border-radius: 8px; background: #000c; color: #ffd58a; font: 20px ui-monospace, monospace; white-space: nowrap; pointer-events: none; }
   #music { position: fixed; right: 16px; bottom: 16px; display: grid; gap: 6px; background: #000b; padding: 10px; border-radius: 6px; color: #ccc; font: 14px ui-monospace, monospace; }
   #music label { display: grid; grid-template-columns: 270px 150px 44px; gap: 8px; align-items: center; }
   #music input:not([type]) { background: #ffffff14; border: 1px solid #ffffff28; border-radius: 4px; color: #eee; font: inherit; padding: 3px 6px; }
@@ -55,6 +59,6 @@
 </style>
 <canvas id="floor" hidden></canvas>
 <div id="table"><canvas id="view"></canvas><div id="points"></div></div>
-<div id="hud"></div><div id="panel" hidden></div><div id="music" hidden></div><div id="player" hidden></div><div id="overview" hidden></div><div id="notice" hidden></div><div id="guide" hidden></div>
+<div id="hud"></div><div id="panel" hidden></div><div id="music" hidden></div><div id="player" hidden></div><div id="sound" hidden>click or press any key for sound</div><div id="overview" hidden></div><div id="notice" hidden></div><div id="guide" hidden></div>
 <script type="module" src="/src/main.ts"></script>
 </html>

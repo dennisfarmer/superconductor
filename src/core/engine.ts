@@ -14,6 +14,7 @@ import { SLOTS } from './stage.ts';
 import type { Stage, Status } from './stage.ts';
 import type { Signals } from '../music/signals.ts';
 import { Trails } from './trails.ts';
+import { HDR_FORMAT, HDR_PARAMS } from './hdr.ts';
 import { AT, WORLD, WORLD_BYTES, WORLD_WGSL } from './world.wgsl.ts';
 
 const STEP = 1 / 120;
@@ -57,7 +58,9 @@ export class Engine {
   private fills = new Map<string, { times: number; add: number; on: number }>();
   private downPipe: GPURenderPipeline;
   private upPipe: GPURenderPipeline;
-  private showPipe: GPURenderPipeline;
+  private showPipes: { sdr: GPURenderPipeline; hdr: GPURenderPipeline };
+  private format = navigator.gpu.getPreferredCanvasFormat();
+  private hdrOn = false;
   private sampler: GPUSampler;
   private view: ReturnType<Engine['makeView']> | null = null;
   private canvasSize = { w: 0, h: 0 };
@@ -87,8 +90,7 @@ export class Engine {
     this.stage = stage;
     device.addEventListener('uncapturederror', e => console.error((e as GPUUncapturedErrorEvent).error.message));
     this.context = canvas.getContext('webgpu')!;
-    const format = navigator.gpu.getPreferredCanvasFormat();
-    this.context.configure({ device, format, alphaMode: 'opaque' });
+    this.context.configure({ device, format: this.format, alphaMode: 'opaque' });
     this.world = device.createBuffer({ size: WORLD_BYTES, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     this.mixer = new Mixer(device);
     this.plainLook = device.createTexture({ size: [1, 1], format: LOOK, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
@@ -112,8 +114,8 @@ export class Engine {
   for (var i = 0; i < 4; i++) { r += textureSampleLevel(wide, s, uv + (vec2f(f32(i & 1), f32(i >> 1)) - .5) * 1.5 * d, 0.) / 4.; }
   return textureSampleLevel(t, s, uv, 0.) * .5 + r * .75;
 }`, LIGHT);
-    this.showPipe = pass('show', `${SAMPLED} @group(0) @binding(2) var glow: texture_2d<f32>;
-struct Show { size: vec4f, fill: array<vec4f, 16> }   // canvas width and height; for each object: how far to fill it in, how much
+    const show = (hdr: boolean) => pass(hdr ? 'show hdr' : 'show', `${SAMPLED} @group(0) @binding(2) var glow: texture_2d<f32>;
+struct Show { size: vec4f, fill: array<vec4f, 16> }   // canvas width and height, HDR peak; for each object: how far to fill it in, how much
 @group(0) @binding(3) var<uniform> S: Show;
 ${WORLD_WGSL}
 @group(0) @binding(4) var<uniform> W: World;
@@ -144,8 +146,12 @@ fn filled(p: vec2f, middle: vec2f, r: f32) -> vec3f {
   let soft = 1. - exp(-x);   // rolls off bright light, which also pales it, so colour is put back after
   let mapped = clamp(mix(vec3f(dot(soft, vec3f(.2126, .7152, .0722))), soft, textureSampleLevel(look, s, c.xy / S.size.xy, 0.).y), vec3f(0.), vec3f(1.));
   let n = fract(sin(dot(c.xy, vec2f(12.9898, 78.233))) * 43758.5453) - .5;   // hides banding in the dark
-  return vec4f(pow(mapped, vec3f(1. / 2.2)) + n / 255., 1.);
-}`, format);
+  ${hdr ? `// Up to .6 nothing changes. The highlights of most effects are at 1 to 2.5, and go on from there towards the
+  // peak, in their own colour, instead of flattening out at white
+  let over = max(max(x.r, max(x.g, x.b)) - .6, 0.); let more = 1. + (S.size.z - 1.) * (1. - exp(-over * over / (over + .5) * .6));` : 'let more = 1.;'}
+  return vec4f(pow(mapped * more, vec3f(1. / 2.2)) + n / 255., 1.);
+}`, hdr ? HDR_FORMAT : this.format);
+    this.showPipes = { sdr: show(false), hdr: show(true) };
     this.sampler = device.createSampler({ magFilter: 'linear', minFilter: 'linear' });
     this.leds = new Leds(device);
     if (device.features.has('timestamp-query')) {
@@ -160,6 +166,19 @@ fn filled(p: vec2f, middle: vec2f, r: f32) -> vec3f {
 
   /** The canvas size in device pixels. */
   resize(w: number, h: number) { this.canvasSize = { w, h }; this.rebuild(); }
+
+  get hdr() { return this.hdrOn; }
+  /** Switches the canvas to HDR or back. False if this browser can't. */
+  setHdr(on: boolean): boolean {
+    const { device, context } = this, plain = () => context.configure({ device, format: this.format, alphaMode: 'opaque' });
+    this.hdrOn = false;
+    if (!on) { plain(); return true; }
+    try { context.configure({ device, format: HDR_FORMAT, alphaMode: 'opaque', toneMapping: { mode: 'extended' } }); } catch { plain(); return false; }
+    // a browser that doesn't know the setting ignores it, and then says nothing about it here
+    this.hdrOn = context.getConfiguration?.()?.toneMapping?.mode === 'extended';
+    if (!this.hdrOn) plain();
+    return this.hdrOn;
+  }
 
   /** Particle effects drop particles; the others drop resolution, with a gap so it can't flicker. */
   setQuality(quality: number) { this.quality = quality; }
@@ -189,13 +208,14 @@ fn filled(p: vec2f, middle: vec2f, r: f32) -> vec3f {
     const levels = Array.from({ length: GLOW_LEVELS }, (_, i) => i + 1);
     const down = levels.map(level), up = levels.slice(0, -1).map(level);
     const of = (pipe: GPURenderPipeline, ...parts: Parameters<typeof bind> extends [unknown, unknown, ...infer R] ? R : never) => bind(device, pipe.getBindGroupLayout(0), ...parts);
-    const sides = new WeakMap<GPUTexture, { first: GPUBindGroup; show: GPUBindGroup }>();
+    const sides = new WeakMap<GPUTexture, { first: GPUBindGroup; sdr: GPUBindGroup; hdr: GPUBindGroup }>();
     /** What reads a picture: the mixed one, or straight from an effect that is alone. */
     const side = (picture: GPUTexture) => {
       let s = sides.get(picture);
+      const show = (pipe: GPURenderPipeline) => of(pipe, picture, sampler, up[0], size, this.world, picture === mixer.light ? mixer.look! : this.plainLook);
       if (!s) sides.set(picture, s = {
         first: of(this.downPipe, picture, sampler),
-        show: of(this.showPipe, picture, sampler, up[0], size, this.world, picture === mixer.light ? mixer.look! : this.plainLook),
+        sdr: show(this.showPipes.sdr), hdr: show(this.showPipes.hdr),
       });
       return s;
     };
@@ -341,7 +361,9 @@ fn filled(p: vec2f, middle: vec2f, r: f32) -> vec3f {
     view.down.forEach((t, i) => fullscreenPass(e, t, this.downPipe, i ? view.downBinds[i - 1] : side.first));
     for (let i = view.up.length - 1; i >= 0; i--) fullscreenPass(e, view.up[i], this.upPipe, view.upBinds[i]);
     const readLeds = this.ledsOn ? this.leds.encode(e, view.leds) : null;
-    fullscreenPass(e, this.context.getCurrentTexture().createView(), this.showPipe, side.show, slot ? { querySet: querySet!, endOfPassWriteIndex: 1 } : undefined);
+    const mode = this.hdrOn ? 'hdr' : 'sdr';
+    if (this.hdrOn) device.queue.writeBuffer(view.size, 8, new Float32Array([HDR_PARAMS.peak.value]));
+    fullscreenPass(e, this.context.getCurrentTexture().createView(), this.showPipes[mode], side[mode], slot ? { querySet: querySet!, endOfPassWriteIndex: 1 } : undefined);
     if (slot) { e.resolveQuerySet(querySet!, 0, 2, this.timing!.resolve, 0); e.copyBufferToBuffer(this.timing!.resolve, 0, slot, 0, 16); }
     device.queue.submit([e.finish()]);
     readLeds?.();

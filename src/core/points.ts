@@ -43,7 +43,7 @@ export class TestPoints {
 
   get count() { return this.points.size; }
 
-  /** For a new background. Each point keeps its place in the list of roles. */
+  /** Puts every circle and its label in place again. They are numbered in the order they were added. */
   refresh() { for (const key of this.points.keys()) this.place(key); }
 
   clear() { for (const key of [...this.points.keys()]) this.remove(key); }
@@ -95,12 +95,12 @@ export class TestPoints {
     ring.onpointerup = ring.onpointercancel = () => { ring.onpointermove = null; this.save(); };
   }
 
-  private remove(key: string) { this.hooks.give(`test:${key}`, null); this.points.get(key)?.ring.remove(); this.points.delete(key); this.save(); }
+  private remove(key: string) { this.hooks.give(`test:${key}`, null); this.points.get(key)?.ring.remove(); this.points.delete(key); this.refresh(); this.save(); }
 
   private place(key: string) {
-    const { at, ring, own } = this.points.get(key)!, roles = this.hooks.roles(own);
+    const { at, ring } = this.points.get(key)!;
     ring.style.left = `${at.x * 100}%`; ring.style.top = `${at.y * 100}%`; ring.style.width = `${at.radius * 200}%`;
-    ring.dataset.role = `${own ? `${own}: ` : ''}${roles[at.role % roles.length]}`;
+    ring.dataset.label = `musiccoca${[...this.points.keys()].indexOf(key) + 1}`;
   }
 
   private save() { localStorage.setItem(SAVED, JSON.stringify([...this.points.values()].map(({ at, own }) => ({ x: at.x, y: at.y, radius: at.radius, role: at.role, ...(own ? { own } : {}) })))); }

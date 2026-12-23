@@ -6,8 +6,9 @@ export class Overview<T extends { name: string }> {
   private root: HTMLElement;
   private pages: Page<T>[];
   private choose: (effect: T) => void;
+  private source: (effect: T) => { url: string | null; at?: string };
 
-  constructor(root: HTMLElement, pages: Page<T>[], choose: (effect: T) => void) { this.root = root; this.pages = pages; this.choose = choose; addEventListener('resize', () => this.fit()); }
+  constructor(root: HTMLElement, pages: Page<T>[], choose: (effect: T) => void, source: (effect: T) => { url: string | null; at?: string } = () => ({ url: null })) { this.source = source; this.root = root; this.pages = pages; this.choose = choose; addEventListener('resize', () => this.fit()); }
 
   get open() { return !this.root.hidden; }
 
@@ -22,6 +23,11 @@ export class Overview<T extends { name: string }> {
       name.textContent = card.title = effect.name; key.textContent = page.extra ? '' : (page.effects.length > PAGE_SIZE ? `${Math.floor(i / PAGE_SIZE) + 1}/` : '') + (i % PAGE_SIZE + 1);      // page/key
       card.className = effect === current ? 'current' : '';
       card.style.setProperty('--hue', `${Math.round(p * 360 / this.pages.length)}`);      // a colour for each collection
+      const { url, at } = this.source(effect);
+      if (page.extra && url) {      // extras have no key, so there is room for a link to the video they come from
+        key.textContent = `▶ ${at ?? ''}`; key.className = 'source'; key.title = 'source (inspiration)';
+        key.onclick = e => { e.stopPropagation(); window.open(url, '_blank', 'noopener'); };
+      }
       card.append(picture, name, key);
       if (!i) { const heading = document.createElement('h2'); heading.textContent = page.name; card.append(heading); }
       card.onclick = () => { this.toggle(current, false); choose(effect); };

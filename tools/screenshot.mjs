@@ -3,7 +3,7 @@
 //   npm run dev                                  # in another terminal
 //   node tools/screenshot.mjs "http://localhost:9110/?effect=aquarium" out.png 8
 //   node tools/screenshot.mjs URL out.png SECONDS '[{"x":0.3,"y":0.4,"radius":0.04,"role":1}]'
-// Add &music=file to hear reference/audio/test.m4a (muted), or &music=live for the local server.
+// It plays the test song, muted. Add &music=beat for the made-up beat, or &music=live for the local server.
 // The last argument places test circles (role: place in the effect's `roles`).
 import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
