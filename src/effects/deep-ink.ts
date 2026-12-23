@@ -2,32 +2,23 @@
  *  every colour settles on one slowly turning hue, and a faint light of that hue lines the rim, so LEDs
  *  under the table that copy the edge (core/leds.ts) shine in one family of colours. */
 import type { FluidEffect } from '../core/effect.ts';
-import { COLOR_INK, colorInk } from './color-ink.ts';
+import { colorInk, colorInkWgsl } from './color-ink.ts';
+import type { Hues } from './color-ink.ts';
 
 const BELOW = 6;     // layers under the top one
 
-export const deepInk: FluidEffect = {
-  ...colorInk,
-  name: 'deep ink',
-  params: {
-    ...structuredClone(colorInk.params),            // its own sliders, not shared ones
-    layers: { value: BELOW, min: 0, max: BELOW,
-      from: 'nothing: a fixed setting', about: 'How many layers of ink lie below the top one.' },
-    fog: { value: 1, min: 0.2, max: 2.5,
-      from: 'nothing: a fixed setting', about: 'How quickly deeper layers turn blue and dark.' },
-    edgeCalm: { value: 1, min: 0, max: 1,
-      from: 'chord', about: 'How much all colours near the edges agree on one, which the chord chooses. For the LEDs.' },
-    edgeLight: { value: 1, min: 0, max: 4,
-      from: 'loudness over time, kick and snare', about: 'Brightness of the light along the rim. For the LEDs.' },
-    edgeWidth: { value: 520, min: 100, max: 1100,
-      from: 'nothing: a fixed setting', about: 'How far in from the edges the calm colours reach, in TV pixels.' },
-  },
-  wgsl: /* wgsl */ `${COLOR_INK}
-// the hue along the rim: the chord's, drifting a little from side to side
+/** Seven layers of ink, for either way of choosing hues. */
+export const deepInkWgsl = (hues: Hues) => /* wgsl */ `${colorInkWgsl(hues)}
+${hues === 'chord' ? `// the hue along the rim: the chord's, drifting a little from side to side
 fn rimHue(p: vec2f) -> f32 {
   let q = p / W.size - .5;
   return .055 * sin(atan2(q.y, q.x) + W.time * .16) + .03 * sin(W.time * .07);
-}
+}` : `// the hue along the rim: that of the nearest objects, so the light under each side of the table follows them
+fn rimHue(p: vec2f) -> f32 {
+  var d = vec2f(1e-4, 0.);
+  for (var k = 0u; k < droppers(); k++) { let o = dropper(k); d += dir(o.hue * TAU) * o.on * exp(-distance(p, o.pos) / 520.); }
+  return atan2(d.y, d.x) / TAU;
+}`}
 
 fn look(p: vec2f, dye: vec4f, slope: vec2f, v: vec2f) -> vec3f {
   let mid = W.size * .5;
@@ -38,7 +29,7 @@ fn look(p: vec2f, dye: vec4f, slope: vec2f, v: vec2f) -> vec3f {
 
   let room = min(p, W.size - p); let rim = max(min(room.x, room.y), 0.);
   let edge = 1. - smoothstep(P.edgeWidth * .25, P.edgeWidth, rim);
-  calm = edge * P.edgeCalm; calmHue = rimHue(p) * edge;
+  calm = edge * P.edgeCalm; calmHue = rimHue(p)${hues === 'chord' ? ' * edge' : ''};
 
   var hole = 0.; var down = 0.;
   for (var k = 0u; k < W.objectCount; k++) {
@@ -80,7 +71,25 @@ fn look(p: vec2f, dye: vec4f, slope: vec2f, v: vec2f) -> vec3f {
   c += vec3f(.0002, .0004, .0010) * clear;
   // the light along the rim: always there while music plays, a little brighter on each hit
   let glow = (.25 + .9 * W.energy + .5 * W.hit) * smoothstep(.02, .3, W.energy + W.level);
-  c += pure(chordHue() + rimHue(p)) * P.edgeLight * .055 * glow * exp(-rim / (P.edgeWidth * .16));
+  c += pure(rimHue(p) + ${hues === 'chord' ? 'chordHue()' : 'wheel()'}) * P.edgeLight * .055 * glow * exp(-rim / (P.edgeWidth * .16));
   return c * (1. - hole) * P.brightness;
-}`,
+}`;
+
+export const deepInk: FluidEffect = {
+  ...colorInk,
+  name: 'deep ink',
+  params: {
+    ...structuredClone(colorInk.params),            // its own sliders, not shared ones
+    layers: { value: BELOW, min: 0, max: BELOW,
+      from: 'nothing: a fixed setting', about: 'How many layers of ink lie below the top one.' },
+    fog: { value: 1, min: 0.2, max: 2.5,
+      from: 'nothing: a fixed setting', about: 'How quickly deeper layers turn blue and dark.' },
+    edgeCalm: { value: 1, min: 0, max: 1,
+      from: 'chord', about: 'How much all colours near the edges agree on one, which the chord chooses. For the LEDs.' },
+    edgeLight: { value: 1, min: 0, max: 4,
+      from: 'loudness over time, kick and snare', about: 'Brightness of the light along the rim. For the LEDs.' },
+    edgeWidth: { value: 520, min: 100, max: 1100,
+      from: 'nothing: a fixed setting', about: 'How far in from the edges the calm colours reach, in TV pixels.' },
+  },
+  wgsl: deepInkWgsl('chord'),
 };

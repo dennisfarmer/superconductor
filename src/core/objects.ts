@@ -17,6 +17,8 @@ export type TrackedObject = {
   presence: number;           // 0-1, eases in and out so nothing pops
   color: [number, number, number];
   role: number;               // place in the effect's `roles`
+  /** 0-1, unlike any other object's. Given once, so nothing changes colour when others come or go. */
+  hue: number;
   target: number;
   age: number;                // seconds since the last update
 };
@@ -26,6 +28,7 @@ const MAX_SPEED = 4;          // screens per second; faster is a detection jump
 
 export class Objects {
   readonly all = new Map<string, TrackedObject>();
+  private hues = new Map<string, number>();     // also of objects that left, in case they come back
 
   /** New positions from one source. Objects of that source it leaves out fade away. */
   update(source: string, sightings: Sighting[], interval: number) {
@@ -35,7 +38,7 @@ export class Objects {
       here.add(key);
       const o = this.all.get(key);
       if (!o || o.presence < 0.02) {
-        this.all.set(key, { key, x: s.x, y: s.y, vx: 0, vy: 0, radius: s.radius, presence: o?.presence ?? 0, color: s.color, role: s.role ?? 0, target: 1, age: 0 });
+        this.all.set(key, { key, x: s.x, y: s.y, vx: 0, vy: 0, radius: s.radius, presence: o?.presence ?? 0, color: s.color, role: s.role ?? 0, hue: o?.hue ?? this.newHue(key), target: 1, age: 0 });
         continue;
       }
       if (s.seen) {
@@ -53,6 +56,20 @@ export class Objects {
       o.target = s.seen ? 1 : 0.5;
     }
     for (const o of this.all.values()) if (o.key.startsWith(`${source}:`) && !here.has(o.key)) o.target = 0;
+  }
+
+  /** Its old hue if it was here before and that is still free, otherwise the middle of the widest gap. */
+  private newHue(key: string): number {
+    const used = [...this.all.values()].filter(o => o.key !== key).map(o => o.hue).sort((a, b) => a - b);
+    const old = this.hues.get(key), apart = (a: number, b: number) => Math.abs(a - b - Math.round(a - b));
+    let hue = 0.58;
+    if (old !== undefined && used.every(h => apart(h, old) > 0.06)) hue = old;
+    else if (used.length) {
+      let widest = 0;
+      used.forEach((h, i) => { const gap = i + 1 < used.length ? used[i + 1] - h : used[0] + 1 - h; if (gap > widest + 1e-6) { widest = gap; hue = (h + gap / 2) % 1; } });
+    }
+    this.hues.set(key, hue);
+    return hue;
   }
 
   step(dt: number) {

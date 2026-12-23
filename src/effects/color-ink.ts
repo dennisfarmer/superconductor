@@ -6,24 +6,29 @@
  *  green are its x and y, blue and alpha the amount of ink. `look` turns that into clean colour. */
 import type { FluidEffect } from '../core/effect.ts';
 
-/** Everything except `look`. `deep-ink` uses it too. */
-export const COLOR_INK = /* wgsl */ `
+/** Where the hues come from. `chord`: one for all, chosen by the music. `object`: each object its own. */
+export type Hues = 'chord' | 'object';
+
+/** Everything except `look`. `deep-ink` and `object-ink` use it too. */
+export const colorInkWgsl = (hues: Hues) => /* wgsl */ `
 const ALL = 0u; const KICK = 1u; const SNARE = 2u; const HATS = 3u; const MELODY = 4u; const PRISM = 5u; const SINK = 6u;
+// how sure the ink is of its hue, and how far parts of the music stray from it
+const SURE = ${hues === 'chord' ? '.5' : '1.'}; const STRAY = ${hues === 'chord' ? '1.' : '.12'};
 const TAU = 6.2832;
 const LOW = 12.; const NOTES = 36.;   // the melody is C3 to B5; lower notes are the bass
 const LIGHT = vec2f(-.55, -.83);      // where the light comes from: up and to the left
 
-struct Dropper { pos: vec2f, radius: f32, on: f32, role: u32 }
+struct Dropper { pos: vec2f, radius: f32, on: f32, role: u32, hue: f32 }
 
 // the objects, or four unseen droppers that wander when there are none
 fn droppers() -> u32 { return select(W.objectCount, 4u, W.objectCount == 0u); }
 fn dropper(k: u32) -> Dropper {
-  if (W.objectCount > 0u) { let o = W.objects[k]; return Dropper(o.pos, o.radius, o.presence, o.role); }
+  if (W.objectCount > 0u) { let o = W.objects[k]; return Dropper(o.pos, o.radius, o.presence, o.role, o.hue); }
   let t = W.time * .09 + f32(k) * 1.7;
   var at = vec2f(.5 + .3 * sin(t * 1.3), .5 + .24 * cos(t));
   if (k == 0u) { at = vec2f(.36 + .1 * sin(t), .52 + .16 * cos(t * 1.4)); }
   if (k == 1u) { at = vec2f(.67 + .1 * cos(t * 1.2), .47 + .17 * sin(t)); }
-  return Dropper(at * W.size, 46., 1., k + 1u);
+  return Dropper(at * W.size, 46., 1., k + 1u, f32(k) * .25);
 }
 fn plays(o: Dropper, part: u32) -> bool { return o.role == part || o.role == ALL; }
 
@@ -111,9 +116,8 @@ fn stir(p: vec2f, v: vec2f) -> vec2f {
 
 fn drip(p: vec2f) -> vec4f {
   var c = vec4f(0.);
-  let hue = chordHue();
   for (var k = 0u; k < droppers(); k++) {
-    let o = dropper(k);
+    let o = dropper(k); let hue = ${hues === 'chord' ? 'chordHue()' : 'o.hue'};
     let d = p - o.pos;
     let r = max(length(d), 1.);
     if (r > o.radius + 400. && (o.role != MELODY || W.objectCount > 0u)) { continue; }
@@ -122,22 +126,22 @@ fn drip(p: vec2f) -> vec4f {
       // a short ring of ink, then clear water behind it that drives it outward
       let size = W.kick * exp(6. * min(W.kickAge, 1.)) * o.on;
       let share = min(1., 120. / (o.radius + 44.));   // a big object has a long rim, so less from each part
-      c += vec4f(inkOf(hue, .5, 55. * size * threads(d) * dot_((out_ - 32.) / 22.) * (1. - smoothstep(.03, .07, W.kickAge))),
+      c += vec4f(inkOf(hue, SURE, 55. * size * threads(d) * dot_((out_ - 32.) / 22.) * (1. - smoothstep(.03, .07, W.kickAge))),
                  80. * P.burst * size * share * dot_(max(out_ - 8., 0.) / 22.) * (1. - smoothstep(.12, .24, W.kickAge)));
     }
     if (plays(o, SNARE)) {
       let turn = (W.time - W.snareAge) * 2.3;
       let side = cos((atan2(d.y, d.x) - turn) * 1.5);
-      c += vec4f(inkOf(hue + .09, .5, 45. * W.snare * o.on * threads(d) * pow(side * side, 16.) * dot_((out_ - 30.) / 26.) * (1. - smoothstep(.06, .14, W.snareAge))), 0.);
+      c += vec4f(inkOf(hue + .09 * STRAY, SURE, 45. * W.snare * o.on * threads(d) * pow(side * side, 16.) * dot_((out_ - 30.) / 26.) * (1. - smoothstep(.06, .14, W.snareAge))), 0.);
     }
     if (plays(o, HATS)) {   // the contrasting colour
       for (var i = 0u; i < 4u; i++) {
-        c += vec4f(inkOf(hue + .47, 1., 60. * W.hat * o.on * dot_(distance(p, hatDrop(o, i)) / 10.) * (1. - smoothstep(.04, .09, W.hatAge))), 0.);
+        c += vec4f(inkOf(hue + .47 * STRAY, 1., 60. * W.hat * o.on * dot_(distance(p, hatDrop(o, i)) / 10.) * (1. - smoothstep(.04, .09, W.hatAge))), 0.);
       }
     }
     if (plays(o, MELODY)) {   // low notes on one side of the chord's hue, high ones on the other
       let z = nozzle(p, o);
-      c += vec4f(inkOf(hue + .22 * (z.pitch / NOTES - .5), .5, 22. * z.loud * P.stream * dot_(distance(p, z.pos) / 11.)), 0.);
+      c += vec4f(inkOf(hue + .22 * STRAY * (z.pitch / NOTES - .5), SURE, 22. * z.loud * P.stream * dot_(distance(p, z.pos) / 11.)), 0.);
     }
     if (o.role == PRISM) {   // dyes the ink that passes, another hue in every direction
       let side = floor(fract(atan2(d.y, d.x) / TAU) * 6.);
@@ -156,19 +160,24 @@ fn pure(h: f32) -> vec3f {
 }
 
 // colour of ink: its own hue, pulled towards the chord, shifted along a film like oil on water
+const ACCENT = ${hues === 'chord' ? '1.' : '0.'}; const NEAR = ${hues === 'chord' ? '.10' : '.05'};
+// turns all hues together, slowly, and leans a little with the chord
+fn wheel() -> f32 { return W.time * .012 * P.colorSpeed + .05 * sin(chordHue() * TAU); }
 var<private> calmHue: f32 = 0.;
 var<private> calm: f32 = 0.;   // 0-1: how much look() wants every colour to agree with the chord here
 fn colorOf(dye: vec4f, film: f32, slow: f32) -> vec3f {
   let range = P.colorRange * (1. - .9 * calm);
   let own = dye.rg / max(dye.b, 1e-4) * 2. - 1.;
-  let to = own * (1. - .8 * calm) + dir((chordHue() + calmHue) * TAU) * (P.recolor + calm * 1.5);
-  let h = atan2(to.y, to.x + 1e-4) / TAU;
+${hues === 'chord' ? `  let to = own * (1. - .8 * calm) + dir((chordHue() + calmHue) * TAU) * (P.recolor + calm * 1.5);
+  let h = atan2(to.y, to.x + 1e-4) / TAU;` : `  // every hue keeps its distance from the others while all of them turn together
+  let to = own * (1. - .75 * calm) + dir(calmHue * TAU) * calm * .75;
+  let h = atan2(to.y, to.x + 1e-4) / TAU + wheel();`}
   let wave = sin(film);
   // a few neighbouring hues, and now and then a stretch of the opposite one, with a dark edge between
   let other = sin(slow);
-  let accent = smoothstep(.87, .90, other) * min(range, 1.);
-  let edge = 1. - .8 * dot_((other - .885) / .02) * min(range, 1.);
-  return mix(pure(h + .10 * range * wave), pure(h + .5), accent) * edge;
+  let accent = ACCENT * smoothstep(.87, .90, other) * min(range, 1.);
+  let edge = 1. - .8 * ACCENT * dot_((other - .885) / .02) * min(range, 1.);
+  return mix(pure(h + NEAR * range * wave), pure(h + .5), accent) * edge;
 }
 
 struct Sheet { light: vec3f, cover: f32 }
@@ -246,7 +255,7 @@ export const colorInk: FluidEffect = {
     brightness: { value: 1, min: 0.2, max: 3,
       from: 'loudness over time and build-up', about: 'Brightness of the ink. The top layer also dims in quiet music and brightens in a build-up.' },
   },
-  wgsl: /* wgsl */ `${COLOR_INK}
+  wgsl: /* wgsl */ `${colorInkWgsl('chord')}
 fn look(p: vec2f, dye: vec4f, slope: vec2f, v: vec2f) -> vec3f {
   let mid = W.size * .5;
   // the viewpoint drifts, and a kick pushes the layers apart for a moment

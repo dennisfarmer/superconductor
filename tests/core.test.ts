@@ -77,3 +77,20 @@ test('effects come in sets of nine that wrap round', () => {
   assert.equal(setOf(8), 0); assert.equal(setOf(9), 1);
   assert.equal(nextSet(0, 8), 0); assert.equal(setCount(9), 1); assert.equal(setCount(10), 2);
 });
+
+test('every object has a hue of its own, which never changes when others come or go', () => {
+  const o = new Objects(), one = (key: string) => ({ key, x: .5, y: .5, radius: .05, color: [1, 1, 1] as [number, number, number], seen: true });
+  const keys = ['a', 'b', 'c', 'd', 'e', 'f'], hue = (k: string) => o.all.get(`test:${k}`)!.hue;
+  for (let n = 1; n <= keys.length; n++) {
+    const before = keys.slice(0, n - 1).map(hue);
+    o.update('test', keys.slice(0, n).map(one), 1 / 60); o.step(1 / 60);
+    assert.deepEqual(keys.slice(0, n - 1).map(hue), before);
+  }
+  const hues = keys.map(hue).sort((a, b) => a - b);
+  hues.forEach((h, i) => assert.ok(((hues[(i + 1) % 6] - h + 1) % 1) > 0.12, `too close: ${hues}`));
+  const c = hue('c');
+  for (let i = 0; i < 200; i++) { o.update('test', ['a', 'b', 'd'].map(one), 1 / 60); o.step(1 / 60); }
+  assert.ok(!o.all.has('test:c'));
+  o.update('test', ['a', 'b', 'c', 'd'].map(one), 1 / 60);
+  assert.equal(hue('c'), c);
+});

@@ -194,6 +194,7 @@ fn filled(p: vec2f, middle: vec2f, r: f32) -> vec3f {
       const at = AT.objects + i * 12;
       f.set([o.x * WORLD.w, o.y * WORLD.h, o.vx * WORLD.w, o.vy * WORLD.h, o.radius * WORLD.w, o.presence], at);
       u[at + 6] = o.role % this.effect.roles.length;
+      f[at + 7] = o.hue;
       f.set([...o.color, 1], at + 8);
     });
     device.queue.writeBuffer(this.shared.world, 0, this.worldData);
