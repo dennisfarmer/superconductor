@@ -26,7 +26,7 @@ export const PAGES: Page<Effect>[] = [
   { name: 'ink', effects: [ink, colorInk, deepInk, objectInk] },
   { name: 'silk and water', effects: [marbledSilk, shiftingSilk, reflections, ferrofluid] },
   { name: 'living things', effects: [aquarium, garden, mycelium] },
-  { name: 'light and dust', effects: [momentum, singingSand, loom, constellations, storm, nightCity] },
+  { name: 'cyberpunk', effects: [momentum, singingSand, loom, constellations, storm, nightCity] },
   { name: 'extras', effects: [rhythmX, aquariumBright], extra: true },      // only in the overview
 ];
 
