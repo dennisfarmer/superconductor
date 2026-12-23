@@ -14,6 +14,7 @@
   #panel { width: 430px; max-height: calc(100vh - 110px); overflow-y: auto; white-space: normal; gap: 11px; }
   #panel small { grid-column: 1 / -1; color: #b9bfc8; font: 12px/1.4 system-ui, sans-serif; }
   #panel i { margin-right: 4px; padding: 1px 6px; border-radius: 4px; background: #ffffff1f; color: #ffd58a; font-style: normal; }
+  #panel h3 { margin: 6px 0 -2px; color: #8a94a3; font: inherit; }
   #panel button { padding: 6px; border: 0; border-radius: 6px; background: #ffffff1c; color: #eee; font: inherit; }
   #panel button:disabled { color: #777; }
   #panel label { display: grid; grid-template-columns: 110px 1fr 56px; gap: 2px 8px; align-items: center; }
@@ -28,16 +29,16 @@
   #player { position: fixed; left: 50%; bottom: 16px; translate: -50% 0; width: min(760px, 60vw); display: grid; grid-template-columns: 44px 1fr auto; gap: 12px; align-items: center; padding: 8px 14px; border-radius: 8px; background: #000b; color: #ccc; font: 14px ui-monospace, monospace; }
   #player button { height: 30px; border: 0; border-radius: 6px; background: #ffffff1c; color: #eee; font-size: 13px; }
   #player input { width: 100%; }
-  #overview { position: fixed; inset: 0; overflow-y: auto; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 12px 26px; padding: 14px; background: #050506f2; color: #ddd; font: 13px ui-monospace, monospace; }
-  #overview[hidden] { display: none; }
-  #overview h2 { margin: 0 0 5px; color: #8a94a3; font: inherit; }
-  #overview .grid { display: flex; flex-wrap: wrap; gap: 8px; }
-  #overview button { width: var(--card); display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; padding: 0 0 5px; border: 2px solid transparent; border-radius: 6px; background: #15161a; color: inherit; font: inherit; text-align: left; overflow: hidden; cursor: pointer; }
-  #overview button:hover, #overview button:focus-visible { border-color: #6aa0ff; outline: 0; }
-  #overview button.current { border-color: #ffb648; }
-  #overview img { grid-column: 1 / -1; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: #000; }
-  #overview span { padding-left: 7px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-  #overview kbd { padding-right: 7px; color: #8a94a3; font: inherit; }
+  #overview { position: fixed; inset: 0; overflow: hidden; display: grid; grid-auto-rows: minmax(0, 1fr); gap: 2px; background: #050506; font: var(--text) ui-monospace, monospace; }
+  #overview button { position: relative; min-width: 0; min-height: 0; padding: 0; border: 0; background: #15161a; color: #eee; font: inherit; text-align: left; overflow: hidden; cursor: pointer; }
+  #overview button:hover::after, #overview button:focus-visible::after, #overview .current::after { content: ''; position: absolute; inset: 0; border: 3px solid #ffb648; }
+  #overview button:hover::after, #overview button:focus-visible::after { border-color: #6aa0ff; }
+  #overview button:focus-visible { outline: 0; }
+  #overview img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  #overview span, #overview kbd, #overview h2 { position: absolute; margin: 0; padding: .2em .5em; background: #000a; font: inherit; white-space: nowrap; }
+  #overview span { left: 0; right: 0; bottom: 0; padding-right: 2.6em; overflow: hidden; text-overflow: ellipsis; border-bottom: 2px solid hsl(var(--hue) 70% 60%); }
+  #overview kbd { right: 0; bottom: 2px; background: none; color: #b9bfc8; }
+  #overview h2 { left: 0; top: 0; background: hsl(var(--hue) 70% 70%); color: #000; }
   #notice { position: fixed; left: 50%; top: 50%; translate: -50% -50%; padding: 22px 34px; border-radius: 10px; background: #000c; color: #ddd; font: 22px/1.5 ui-monospace, monospace; white-space: pre; pointer-events: none; }
   #music { position: fixed; right: 16px; bottom: 16px; display: grid; gap: 6px; background: #000b; padding: 10px; border-radius: 6px; color: #ccc; font: 14px ui-monospace, monospace; }
   #music label { display: grid; grid-template-columns: 270px 150px 44px; gap: 8px; align-items: center; }

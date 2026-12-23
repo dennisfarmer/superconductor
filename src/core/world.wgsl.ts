@@ -11,7 +11,7 @@ struct World {
   objectCount: u32, particleCount: u32, gridW: u32, gridH: u32,
   kick: f32, snare: f32, hat: f32, energy: f32,
   kickAge: f32, snareAge: f32, hatAge: f32, build: f32,
-  brightness: f32, beats: f32, pad1: f32, pad2: f32,
+  brightness: f32, beats: f32, grain: f32, pad: f32,   // grain: light of one particle, so that fewer or coarser ones add up to the same
   bands: array<vec4f, 4>, notes: array<vec4f, 12>, harmony: array<vec4f, 3>,
   objects: array<Object, 16>,
 }

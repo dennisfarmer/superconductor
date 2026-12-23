@@ -6,7 +6,7 @@ All effects run on the code in `src/core/`. An effect is one file in `src/effect
 ```
 tracking (15/s) ┐
 test circles    ┼► Objects: smoothing, velocity, presence ┐
-demo objects    ┘                                         ├► World (one uniform) ► effect ► glow ► screen
+demo objects    ┘                                         ├► World (one per effect) ► effects ► mixer ► glow ► screen
 music ───────────► Signals: kick, snare, notes, beat ... ─┘         ▲
 sliders ─────────► P ───────────────────────────────────────────────┘
 ```
@@ -14,7 +14,9 @@ sliders ─────────► P ─────────────
 | File | Holds |
 |---|---|
 | `effect.ts` | What an effect has to provide. Start here |
-| `engine.ts` | The frame: 120 Hz steps, glow, final picture, GPU timing |
+| `engine.ts` | The frame: runs the effects that are needed, 120 Hz steps, glow, final picture, GPU timing |
+| `stage.ts` | What is on the screen: changes of background, and effects round objects. Their sliders. No drawing |
+| `mixer.ts` | One picture from several effects |
 | `particles.ts` | Particle effects, and the dust inside scenes |
 | `fluid.ts` | Fluid effects: velocity on 480x270, colour on 1280x720 |
 | `scene.ts` | Painted scenes: simulated things, background, layers of shapes |
@@ -45,7 +47,7 @@ the local server) and a made-up beat. `analysis.ts` does the listening and has t
 
 Give each musical thing its own visible thing. If everything follows loudness, nothing looks in sync.
 
-## Three kinds of effect
+## Four kinds of effect
 
 - **`particles`**: `force` and `color`, up to millions of points. Example: `momentum`.
 - **`scene`**: up to a few hundred things that know about each other (`state` and `step`), a `background`, and
@@ -54,7 +56,47 @@ Give each musical thing its own visible thing. If everything follows loudness, n
 - **`fluid`**: moving water with colour in it. `stir` pushes it, `drip` adds colour (`.a` adds water, which pushes
   outward), `look` paints it. Could also make smoke, fire or lava. Example: `ink`.
 
+  `solid: false` lets it run on under objects; `keep` stores four numbers of your own in place of colour (`marbled-silk`).
+- **`trails`**: hundreds of thousands of agents that leave trails and follow them, which grows networks. Example:
+  `mycelium`.
+
+A scene can use letters: `glyphs: { symbols, font }` draws them once as distance maps, and `glyph(k, q)` in WGSL gives the
+distance to the edge of symbol `k` (`glyphs.ts`). Sharp at any size, cheap to blur, outline or light. Examples: `matrix`,
+`neon-signs`. `makeMatrix` in `matrix.ts` makes a new kind of falling code from symbols, a colour and a layout.
+
+Two options for any kind: `inside` fills objects with the picture round them in the last step (`ink`), and
+`o.hue` in WGSL is a hue no other object has, which never changes (`object-ink`).
+
 Not built yet: falling sand that piles up on a grid.
+
+## Changing effects, and several at once
+
+Any effect can change into any other, and up to five can be on the screen together: a background and up to four
+round objects. An effect needs nothing for this, and knows nothing about it. Each draws its own full picture of light,
+and the mixer gives every pixel a share of each.
+
+- **Background:** `stage.show(effect)`. The new one runs unseen for `warmUp` seconds, waits for a beat, then grows out from
+  the objects. `stage.show(effect, { seconds: 12, spread: 0 })` overrides the sliders once.
+- **Round an object:** `stage.choose(key, effect)`, or null to take it away. `stage.auto = [effects]` gives every object
+  one by itself. An effect only notices the objects that have it; the background notices all (`behind`).
+- **Sliders:** `STAGE_PARAMS` in `stage.ts`, shown with `p` under the effect's own.
+
+What keeps it free of glitches. Please keep these true:
+
+- Shares add up to 1 at every pixel, and mixing is done on light, before glow and roll-off.
+- A change during a change is a new layer on top. Nothing is ever restarted or cut short.
+- Anything that can switch (an object leaving, a role, the quality) is eased, never set.
+- Shaders compile in the background. The page also starts every effect once, unseen, after it loads, which takes some
+  10-20 s; until then a frame may be late. An effect that can't run is left out, and what is on stays on.
+- An effect may start at any time, so it must look right after a second or so, and its constructor must be quick. Keep
+  slow preparations (over a few ms) for the next time, as `glyphs.ts` does.
+
+`node tools/transitions.mjs` changes through all effects in Chrome and looks at every frame for jumps, dark frames and
+stalls. Give it names to check only those. The unit tests in `tests/stage.test.ts` do the same for the numbers alone.
+
+**GPU time** (M3 Pro, 4K, headless Chrome, full quality, one reading each): aquarium alone 4.8 ms; with loom in one circle 5.7;
+with ferrofluid and marbled silk in two more 7.2; halfway into color ink 12. An effect round an object is only drawn there,
+but still simulated everywhere. Above 6 ms the quality drops as usual. Not measured on the Mac mini beside the model.
 
 ## Adding an effect
 
@@ -69,7 +111,7 @@ Not built yet: falling sand that piles up on a grid.
    ```bash
    node tools/screenshot.mjs "http://localhost:9110/?effect=NAME" out.png 10 '[{"x":0.3,"y":0.4,"radius":0.04,"role":0}]'
    ```
-5. Add it to `docs/pages.md` with a picture.
+5. `make thumbnails NAME="its name"` and `make docs`.
 
 ## Things already learned
 
@@ -77,7 +119,7 @@ Not built yet: falling sand that piles up on a grid.
 - `from`, `final`, `target`, `move` and many other ordinary words are reserved. The error points at the name.
 - `throw` is reserved too, so it can't be a slider name. A scene's own `step(i)` hides WGSL's `step()` in its `state`
   code (the error talks about a cyclic dependency): use `select`.
-- When a shader is wrong the page prints an error every frame. Only the first one matters.
+- When a shader is wrong the page prints the error and keeps showing the effect before it.
 - Bind group layouts are written out (`effectLayout`). Automatic ones drop any buffer a shader doesn't use,
   and then nothing binds.
 
@@ -91,11 +133,25 @@ Not built yet: falling sand that piles up on a grid.
 - Particle light is stored as whole numbers, so steps have to be fine (4096 per unit) or faint colours lose
   their red and green and turn blue.
 
+- Rings and bands carried by water: store a direction (cos, sin) that turns once per ring, not a growing count. It keeps its
+  precision, its length says how much is left, and `look` can work out pixels to the nearest edge from it. See `deep-suminagashi`.
+- Depth like the macOS wallpaper: a bright edge with a fainter second one beside it, light that fades across the sheet, and a
+  wide shadow on the plane below. Deeper planes that are flipped, cropped parts of the same water never show a border.
+
 **Movement**
 - Tracking is 15 updates a second. Use `o.vel` and `o.presence` from `Objects`, never raw positions.
 - Slow objects should attract and fast ones scare: `smoothstep(700., 2600., length(o.vel))`. A lower
   threshold makes fish flee from ordinary movement and crowd the edges.
 - Dust that loops over things costs particles x things x 2 steps a frame. The pond is 220,000 x 20.
+
+**Objects**
+- The default role has to change the picture a lot, as it is the only one tracked objects get. Blocking or lighting things
+  up was too little for Dennis. What works: bend what is there, stain it with the object's colour, throw things off
+  it, and let `o.vel` drag it along. An object that touches nothing should still do something.
+- Maps: `makeMap` in `map-land.ts` gives a new effect land that objects raise and drag, and `ground(p)` its height, slope and owner.
+- Values that change by less than about 0.001 a frame turn grainy in the fluid's 16-bit grid. Mix in a little of the neighbours each frame.
+- To make a pattern stream round an object, shift where you look it up by `d * R² / r²`: outward along the flow, inward across it (`bend` in `matrix.ts`):
+  the streamlines round a post. It keeps angles, so symbols turn but don't distort.
 
 **LEDs round the table**
 - `leds.ts` averages the outer 12% of the picture into 176 colours, clockwise from the top left (56 across, 32

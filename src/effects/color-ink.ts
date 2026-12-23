@@ -9,6 +9,21 @@ import type { FluidEffect } from '../core/effect.ts';
 /** Where the hues come from. `chord`: one for all, chosen by the music. `object`: each object its own. */
 export type Hues = 'chord' | 'object';
 
+export const CHORD_HUE = /* wgsl */ `// the hue of the chord that sounds, 0-1. Notes a fifth apart are neighbours, so the notes of a chord
+// agree on a direction; doubling it makes chord changes easy to see
+fn chordHue() -> f32 {
+  let x = dot(W.harmony[0], vec4f(1., -.866, .5, 0.)) + dot(W.harmony[1], vec4f(-.5, .866, -1., .866)) + dot(W.harmony[2], vec4f(-.5, 0., .5, -.866));
+  let y = dot(W.harmony[0], vec4f(0., -.5, .866, -1.)) + dot(W.harmony[1], vec4f(.866, -.5, 0., .5)) + dot(W.harmony[2], vec4f(-.866, 1., -.866, .5));
+  return atan2(y, x + .02) / TAU * 2. + .52;
+}
+`;
+export const PURE = /* wgsl */ `fn pure(h: f32) -> vec3f {
+  let c = clamp(abs(fract(h - vec3f(0., .333, .667)) * 6. - 3.) - 1., vec3f(0.), vec3f(1.));
+  // blue looks dark and green bright, so even them out a little
+  return c * c * vec3f(1., .72, 1.) + vec3f(0., .10, .02) * c.b;
+}
+`;
+
 /** Everything except `look`. `deep-ink` and `object-ink` use it too. */
 export const colorInkWgsl = (hues: Hues) => /* wgsl */ `
 const ALL = 0u; const KICK = 1u; const SNARE = 2u; const HATS = 3u; const MELODY = 4u; const PRISM = 5u; const SINK = 6u;
@@ -40,14 +55,7 @@ fn threads(d: vec2f) -> f32 {
   return .35 + .4 * (1. + sin(a * 13. + r * .09)) * (.6 + .4 * sin(a * 31. - r * .16));
 }
 
-// the hue of the chord that sounds, 0-1. Notes a fifth apart are neighbours, so the notes of a chord
-// agree on a direction; doubling it makes chord changes easy to see
-fn chordHue() -> f32 {
-  let x = dot(W.harmony[0], vec4f(1., -.866, .5, 0.)) + dot(W.harmony[1], vec4f(-.5, .866, -1., .866)) + dot(W.harmony[2], vec4f(-.5, 0., .5, -.866));
-  let y = dot(W.harmony[0], vec4f(0., -.5, .866, -1.)) + dot(W.harmony[1], vec4f(.866, -.5, 0., .5)) + dot(W.harmony[2], vec4f(-.866, 1., -.866, .5));
-  return atan2(y, x + .02) / TAU * 2. + .52;
-}
-// ink of one hue. The surer it is, the less a chord change recolours it
+${CHORD_HUE}// ink of one hue. The surer it is, the less a chord change recolours it
 fn inkOf(h: f32, sure: f32, amount: f32) -> vec3f { return vec3f(.5 + .5 * sure * dir(h * TAU), 1.) * amount; }
 
 // the nozzle of the note nearest to p: where it is, which way it points and how loud it is
@@ -153,12 +161,7 @@ fn drip(p: vec2f) -> vec4f {
   return c;
 }
 
-fn pure(h: f32) -> vec3f {
-  let c = clamp(abs(fract(h - vec3f(0., .333, .667)) * 6. - 3.) - 1., vec3f(0.), vec3f(1.));
-  // blue looks dark and green bright, so even them out a little
-  return c * c * vec3f(1., .72, 1.) + vec3f(0., .10, .02) * c.b;
-}
-
+${PURE}
 // colour of ink: its own hue, pulled towards the chord, shifted along a film like oil on water
 const ACCENT = ${hues === 'chord' ? '1.' : '0.'}; const NEAR = ${hues === 'chord' ? '.10' : '.05'};
 // turns all hues together, slowly, and leans a little with the chord

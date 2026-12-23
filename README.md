@@ -18,9 +18,7 @@ loom, ferrofluid and ink, with right-click and switching effects. The page reloa
 edited, which stops the music. The benchmarks and GPU budget were measured in Chrome. Open one copy at a
 time: two compete for the GPU.
 
-Eight effects, each with pictures, what the music does in it, and its sliders in [docs/pages.md](docs/pages.md):
-**1** momentum, **2** aquarium, **3** aquarium bright, **4** singing sand, **5** loom, **6** constellations,
-**7** ferrofluid, **8** ink.
+New here? Start with [HANDOFF.md](HANDOFF.md). All effects, with pictures and sliders: [docs/effects.md](docs/effects.md).
 
 **Music:** press **s** for the local SuperConductor (start it with `make server` in `superconductor_server`; a
 panel sets prompts, temperature and tempo), **a** for the test song or drop any audio file on the page, **b** for a
@@ -31,19 +29,20 @@ Playback app have to be off. The test song is `reference/audio/test.m4a`, which 
 | Input | Does |
 |---|---|
 | Click / drag / scroll | Add a **circle** (a stand-in for a tracked object) / move it / resize it |
-| Right-click a circle | Remove it, or change what it **acts as** (food, predator, push, pull ...) |
+| Right-click a circle | Remove it, change what it **acts as** (food, predator, push, pull ...), or give it an effect of its own |
 | Right-click elsewhere, Control-click, or `m` | Menu: everything, with its shortcut key |
-| `1` to `8` | Choose an effect from the current page; the music keeps playing |
+| `1` to `8` | Choose an effect from the current page; the music keeps playing. The old one changes into it over 5 s, starting on a beat; `p` has the sliders for that |
 | `0` | Shows the current page of effects; press again for the next ones. It starts over once the list fades |
 | `9` | View all: every effect with a picture. Click one, or press `9` again to close. The extras (rhythm_x, aquarium bright) are only here |
+| `o` | Every object its own effect, circles and tracked objects alike. It opens round the object, moves with it and closes when it leaves |
 | `t` / `r` | Hide the text / the circles (they still work) |
 | `l` | Preview of the LED strip under the table: its light on the floor, from the picture's edge |
 | `p` / `d` | Sliders, with a button to reset them / two objects that move by themselves |
 | `c` | Match the camera to the screen (below) |
 | `f` / backspace | Full screen / remove all circles |
 
-Circles, their roles, the effect and what is hidden are remembered between visits.
-Address options: `?effect=name`, `?clean` (no text or circles), `?demo`, `?tracking=ws://host:port/path`.
+Circles, their roles and own effects, the background effect and what is hidden are remembered between visits.
+Address options: `?effect=name`, `?clean` (no text or circles), `?demo`, `?own` (like `o`), `?tracking=ws://host:port/path`.
 `npm test` runs the unit tests, `npm run check` the types. `npm run fake-tracking` imitates the
 client's tracking on port 9111.
 

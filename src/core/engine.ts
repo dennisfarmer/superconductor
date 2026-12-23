@@ -1,13 +1,17 @@
-/** Runs one effect at a time: fixed-step physics, the effect's own drawing, then glow and the
- *  final picture. bench/README.md has the measurements behind each choice. */
+/** Runs the effects `stage.ts` asks for, usually one: fixed-step physics and each effect's own drawing, then
+ *  one mixed picture if there are several (`mixer.ts`), glow and the final picture. bench/README.md has the measurements behind each choice. */
+import { makeRoom } from './budget.ts';
 import type { Effect } from './effect.ts';
 import { Fluid } from './fluid.ts';
 import { bind, FULLSCREEN, fullscreenPass, LIGHT, lightTexture, shader } from './gpu.ts';
 import type { Shared, Simulation } from './gpu.ts';
 import { Leds } from './leds.ts';
+import { LOOK, lookOf, Mixer } from './mixer.ts';
 import type { TrackedObject } from './objects.ts';
 import { Particles } from './particles.ts';
 import { Scene } from './scene.ts';
+import { SLOTS } from './stage.ts';
+import type { Stage, Status } from './stage.ts';
 import type { Signals } from '../music/signals.ts';
 import { Trails } from './trails.ts';
 import { AT, WORLD, WORLD_BYTES, WORLD_WGSL } from './world.wgsl.ts';
@@ -18,13 +22,24 @@ const GLOW_LEVELS = 5;
 const SCALE = 2 / 3;          // effects draw at this fraction of the canvas...
 const LOW_SCALE = 0.45;       // ...or this one, for scenes, fluids and trails over the budget
 const PARAM_BYTES = 256;
+const QUALITY_SPEED = 0.6;    // per second, so that fewer particles or more never shows as a jump
+
+/** One running effect. */
+type Voice = {
+  effect: Effect; shared: Shared; sim: Simulation; worldData: ArrayBuffer;
+  ready: boolean;
+  age: number;                      // seconds it has been running
+  felt: Map<string, number>;        // how much of each object it notices, eased
+};
+const simulate = (shared: Shared, e: Effect): Simulation => e.kind === 'particles' ? new Particles(shared, e, e) : e.kind === 'fluid' ? new Fluid(shared, e) : e.kind === 'trails' ? new Trails(shared, e) : new Scene(shared, e);
 
 export class Engine {
   /** GPU time of recent frames in ms, or 0 if the browser can't measure it. */
   gpuMs = 0;
-  /** 0.2-1: how much of the effect is running (budget.ts). */
+  /** 0.2-1: how much of each effect should run (budget.ts). `running` follows it smoothly. */
   quality = 1;
-  readonly effect: Effect;
+  private running = 1;
+  readonly stage: Stage<Effect>;
   /** Colours for LEDs round the table. Only kept up to date while `ledsOn`. */
   readonly leds: Leds;
   ledsOn = false;
@@ -32,8 +47,14 @@ export class Engine {
   insideOn = true;
   private device: GPUDevice;
   private context: GPUCanvasContext;
-  private shared: Shared;
-  private sim: Simulation;
+  private voices: (Voice | null)[] = Array.from({ length: SLOTS }, () => null);
+  private failed = new Set<Effect>();
+  private mixer: Mixer;
+  private world: GPUBuffer;            // for the final pass: all objects, whichever effect they belong to
+  private worldData = new ArrayBuffer(WORLD_BYTES);
+  private plainLook: GPUTexture;       // glow and saturation while one effect is alone, 1x1
+  private plainEffect: Effect | null = null;
+  private fills = new Map<string, { times: number; add: number; on: number }>();
   private downPipe: GPURenderPipeline;
   private upPipe: GPURenderPipeline;
   private showPipe: GPURenderPipeline;
@@ -43,11 +64,11 @@ export class Engine {
   private scale = SCALE;
   private timing: { set: GPUQuerySet; resolve: GPUBuffer; free: GPUBuffer[] } | null = null;
   private late = 0;
+  private rehearsing = false;
   private stepCount = 0;
-  private worldData = new ArrayBuffer(WORLD_BYTES);
-  private running = true;
+  private stopped = false;
 
-  static async create(canvas: HTMLCanvasElement, effect: Effect): Promise<Engine> {
+  static async create(canvas: HTMLCanvasElement, stage: Stage<Effect>): Promise<Engine> {
     const adapter = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' });
     if (!adapter) throw new Error('WebGPU is not available in this browser');
     if (!adapter.features.has('rg11b10ufloat-renderable')) throw new Error('this GPU cannot draw to rg11b10ufloat');
@@ -55,22 +76,22 @@ export class Engine {
       requiredFeatures: (['rg11b10ufloat-renderable', 'timestamp-query'] as GPUFeatureName[]).filter(f => adapter.features.has(f)),
       requiredLimits: { maxStorageBufferBindingSize: adapter.limits.maxStorageBufferBindingSize, maxBufferSize: adapter.limits.maxBufferSize },
     });
-    return new Engine(device, canvas, effect);
+    return new Engine(device, canvas, stage);
   }
 
   /** Resolves if the GPU connection is lost, so the page can start over. */
   get lost() { return this.device.lost; }
 
-  private constructor(device: GPUDevice, canvas: HTMLCanvasElement, effect: Effect) {
+  private constructor(device: GPUDevice, canvas: HTMLCanvasElement, stage: Stage<Effect>) {
     this.device = device;
-    this.effect = effect;
+    this.stage = stage;
     device.addEventListener('uncapturederror', e => console.error((e as GPUUncapturedErrorEvent).error.message));
     this.context = canvas.getContext('webgpu')!;
     const format = navigator.gpu.getPreferredCanvasFormat();
     this.context.configure({ device, format, alphaMode: 'opaque' });
-    const uniform = (size: number) => device.createBuffer({ size, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
-    this.shared = { device, world: uniform(WORLD_BYTES), params: uniform(PARAM_BYTES) };
-    this.sim = effect.kind === 'particles' ? new Particles(this.shared, effect, effect) : effect.kind === 'fluid' ? new Fluid(this.shared, effect) : effect.kind === 'trails' ? new Trails(this.shared, effect) : new Scene(this.shared, effect);
+    this.world = device.createBuffer({ size: WORLD_BYTES, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    this.mixer = new Mixer(device);
+    this.plainLook = device.createTexture({ size: [1, 1], format: LOOK, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
 
     const pass = (label: string, code: string, target: GPUTextureFormat) => {
       const module = shader(device, label, FULLSCREEN + code);
@@ -92,11 +113,12 @@ export class Engine {
   return textureSampleLevel(t, s, uv, 0.) * .5 + r * .75;
 }`, LIGHT);
     this.showPipe = pass('show', `${SAMPLED} @group(0) @binding(2) var glow: texture_2d<f32>;
-struct Show { size: vec4f, inside: vec4f }   // canvas width and height, glow strength, saturation; radius times, plus, on
+struct Show { size: vec4f, fill: array<vec4f, 16> }   // canvas width and height; for each object: how far to fill it in, how much
 @group(0) @binding(3) var<uniform> S: Show;
 ${WORLD_WGSL}
 @group(0) @binding(4) var<uniform> W: World;
-fn seen(p: vec2f) -> vec3f { let uv = p / W.size; return textureSampleLevel(t, s, uv, 0.).rgb + textureSampleLevel(glow, s, uv, 0.).rgb * S.size.z; }
+@group(0) @binding(5) var look: texture_2d<f32>;           // glow strength, saturation
+fn seen(p: vec2f) -> vec3f { let uv = p / W.size; return textureSampleLevel(t, s, uv, 0.).rgb + textureSampleLevel(glow, s, uv, 0.).rgb * textureSampleLevel(look, s, uv, 0.).x; }
 // the inside of an object: at the rim the picture folds inwards, so both sides match there; towards the
 // middle it gives way to a piece of the picture from close by, a little larger and calmer
 fn filled(p: vec2f, middle: vec2f, r: f32) -> vec3f {
@@ -115,14 +137,12 @@ fn filled(p: vec2f, middle: vec2f, r: f32) -> vec3f {
 @fragment fn fs(@builtin(position) c: vec4f) -> @location(0) vec4f {
   let p = c.xy / S.size.xy * W.size;
   var x = seen(p);
-  if (S.inside.z > 0.) {
-    for (var k = 0u; k < W.objectCount; k++) {
-      let o = W.objects[k]; let r = o.radius * S.inside.x + S.inside.y;
-      if (distance(p, o.pos) < r) { x = mix(x, filled(p, o.pos, r), o.presence); }
-    }
+  for (var k = 0u; k < W.objectCount; k++) {
+    let o = W.objects[k]; let r = S.fill[k].x;
+    if (S.fill[k].y > 0. && distance(p, o.pos) < r) { x = mix(x, filled(p, o.pos, r), o.presence * S.fill[k].y); }
   }
   let soft = 1. - exp(-x);   // rolls off bright light, which also pales it, so colour is put back after
-  let mapped = clamp(mix(vec3f(dot(soft, vec3f(.2126, .7152, .0722))), soft, S.size.w), vec3f(0.), vec3f(1.));
+  let mapped = clamp(mix(vec3f(dot(soft, vec3f(.2126, .7152, .0722))), soft, textureSampleLevel(look, s, c.xy / S.size.xy, 0.).y), vec3f(0.), vec3f(1.));
   let n = fract(sin(dot(c.xy, vec2f(12.9898, 78.233))) * 43758.5453) - .5;   // hides banding in the dark
   return vec4f(pow(mapped, vec3f(1. / 2.2)) + n / 255., 1.);
 }`, format);
@@ -142,74 +162,182 @@ fn filled(p: vec2f, middle: vec2f, r: f32) -> vec3f {
   resize(w: number, h: number) { this.canvasSize = { w, h }; this.rebuild(); }
 
   /** Particle effects drop particles; the others drop resolution, with a gap so it can't flicker. */
-  setQuality(quality: number) {
-    this.quality = quality;
-    this.sim.setQuality(quality);
-    if (this.effect.kind === 'particles') return;
-    const scale = quality < 0.6 ? LOW_SCALE : quality > 0.95 ? SCALE : this.scale;
-    if (scale !== this.scale) { this.scale = scale; this.rebuild(); }
-  }
+  setQuality(quality: number) { this.quality = quality; }
 
-  destroy() { this.running = false; this.device.destroy(); }
+  destroy() { this.stopped = true; this.device.destroy(); }
 
   private rebuild() {
     if (this.view) { this.view.size.destroy(); for (const t of this.view.textures) t.destroy(); }
     this.view = this.makeView();
+    this.resizeVoices();
+  }
+
+  /** The size effects draw at. The mixed picture and the glow keep theirs, so the glow stays as wide as it was. */
+  private resizeVoices() { for (const v of this.voices) if (v?.ready) this.resizeVoice(v); }
+  private resizeVoice(v: Voice) {
+    const { w, h } = this.canvasSize, W = Math.max(64, Math.round(w * this.scale)), H = Math.max(64, Math.round(h * this.scale));
+    if (v.sim.gridW !== W || v.sim.gridH !== H) v.sim.resize(W, H);
   }
 
   private makeView() {
-    const { device, sampler } = this, { w: cw, h: ch } = this.canvasSize;
-    const w = Math.max(64, Math.round(cw * this.scale)), h = Math.max(64, Math.round(ch * this.scale));
-    this.sim.resize(w, h);
-    const size = device.createBuffer({ size: 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
-    device.queue.writeBuffer(size, 0, new Float32Array([cw, ch, ...(this.effect.kind === 'particles' ? [0.35, 1] : [this.effect.look.glow, this.effect.look.saturation])]));
+    const { device, sampler, mixer } = this, { w: cw, h: ch } = this.canvasSize;
+    const w = Math.max(64, Math.round(cw * SCALE)), h = Math.max(64, Math.round(ch * SCALE));
+    mixer.resize(w, h);
+    const size = device.createBuffer({ size: 16 + 16 * 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    device.queue.writeBuffer(size, 0, new Float32Array([cw, ch]));
     const level = (k: number) => lightTexture(device, w >> k, h >> k);
     const levels = Array.from({ length: GLOW_LEVELS }, (_, i) => i + 1);
     const down = levels.map(level), up = levels.slice(0, -1).map(level);
     const of = (pipe: GPURenderPipeline, ...parts: Parameters<typeof bind> extends [unknown, unknown, ...infer R] ? R : never) => bind(device, pipe.getBindGroupLayout(0), ...parts);
-    const sides = this.sim.outputs.map(picture => ({
-      first: of(this.downPipe, picture, sampler),
-      show: of(this.showPipe, picture, sampler, up[0], size, this.shared.world),
-    }));
-    return { size, sides, leds: this.leds.bindTo(down[2]), textures: [...down, ...up], down: down.map(t => t.createView()), up: up.map(t => t.createView()),
+    const sides = new WeakMap<GPUTexture, { first: GPUBindGroup; show: GPUBindGroup }>();
+    /** What reads a picture: the mixed one, or straight from an effect that is alone. */
+    const side = (picture: GPUTexture) => {
+      let s = sides.get(picture);
+      if (!s) sides.set(picture, s = {
+        first: of(this.downPipe, picture, sampler),
+        show: of(this.showPipe, picture, sampler, up[0], size, this.world, picture === mixer.light ? mixer.look! : this.plainLook),
+      });
+      return s;
+    };
+    return { w, h, size, side, leds: this.leds.bindTo(down[2]), textures: [...down, ...up], down: down.map(t => t.createView()), up: up.map(t => t.createView()),
       downBinds: down.slice(0, -1).map(t => of(this.downPipe, t, sampler)),
       upBinds: up.map((_, k) => of(this.upPipe, down[k], sampler, k + 1 < up.length ? up[k + 1] : down[k + 1])) };
   }
 
+  private status = (effect: Effect): Status => {
+    const v = this.voices.find(v => v?.effect === effect);
+    return { ready: !!v?.ready, age: v?.age ?? 0, failed: this.failed.has(effect) };
+  };
+
+  /** Starts the effects the stage needs and stops the others. */
+  private cast() {
+    const { device, voices } = this, needed = this.stage.needed();
+    voices.forEach((v, i) => { if (v && !needed.has(v.effect)) { voices[i] = null; v.sim.destroy(); v.shared.world.destroy(); v.shared.params.destroy(); } });
+    for (const effect of needed) {
+      if (this.failed.has(effect) || voices.some(v => v?.effect === effect)) continue;
+      const slot = voices.indexOf(null);
+      if (slot < 0) return;                      // full: it waits until something has faded out
+      const uniform = (size: number) => device.createBuffer({ size, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+      const shared = { device, world: uniform(WORLD_BYTES), params: uniform(PARAM_BYTES) };
+      const v: Voice = { effect, shared, sim: simulate(shared, effect), worldData: new ArrayBuffer(WORLD_BYTES), ready: false, age: 0, felt: new Map() };
+      voices[slot] = v;
+      v.sim.ready.then(() => {
+        if (this.stopped || voices[slot] !== v) return;
+        this.quality = makeRoom(this.quality, this.gpuMs, voices.filter(x => x?.ready).length, voices.filter(x => x?.ready).length + 1);
+        this.resizeVoice(v);
+        v.ready = true;
+      }, error => {
+        if (this.stopped || voices[slot] !== v) return;
+        console.error(`${effect.name} can't run:`, error);
+        this.failed.add(effect);                 // the stage leaves on what is on
+      });
+      return;                                    // one a frame: starting one takes a few ms
+    }
+  }
+
+  /** Starts every effect once, unseen, when the first picture is up, and throws it away. The system keeps the
+   *  compiled shaders and `glyphs.ts` its letters, so a later change doesn't hang (100 ms for the heavy ones).
+   *  Resolves when done; until then a frame may be late. */
+  async rehearse(effects: Effect[]) {
+    const pause = (ms: number) => new Promise(done => setTimeout(done, ms));
+    while (!this.stopped && !this.stage.alone()) await pause(200);
+    this.rehearsing = true;
+    for (const effect of effects) {
+      await pause(150);
+      if (this.stopped) return;
+      if (this.voices.some(v => v?.effect === effect)) continue;
+      const uniform = (size: number) => this.device.createBuffer({ size, usage: GPUBufferUsage.UNIFORM });
+      const shared = { device: this.device, world: uniform(WORLD_BYTES), params: uniform(PARAM_BYTES) }, sim = simulate(shared, effect);
+      await sim.ready.catch(error => { if (!this.stopped) { console.error(`${effect.name} can't run:`, error); this.failed.add(effect); } });
+      sim.destroy(); shared.world.destroy(); shared.params.destroy();
+    }
+    this.rehearsing = false;
+  }
+
+  private writeWorld(data: ArrayBuffer, to: GPUBuffer, time: number, signals: Signals, objects: TrackedObject[], v?: Voice) {
+    const f = new Float32Array(data), u = new Uint32Array(data), sim = v?.sim;
+    f.fill(0);
+    f.set([WORLD.w, WORLD.h, STEP, time, signals.level, signals.bass, signals.treble, signals.hit, signals.hitAge, signals.beat, signals.bar]);
+    // an object an effect doesn't notice at all isn't there for it
+    const felt = (o: TrackedObject) => v ? v.felt.get(o.key) ?? 0 : 1, noticed = objects.filter(o => felt(o) > 0.01);
+    u[11] = this.stepCount; u[12] = noticed.length; u[13] = sim?.particleCount ?? 0; u[14] = sim?.gridW ?? 0; u[15] = sim?.gridH ?? 0;
+    f.set([signals.kick, signals.snare, signals.hat, signals.energy, signals.kickAge, signals.snareAge, signals.hatAge, signals.build, signals.brightness, signals.beats], AT.music);
+    f[AT.music + 10] = (this.scale / SCALE) ** 2 / (sim?.share || 1);
+    f.set(signals.bands, AT.bands); f.set(signals.notes, AT.notes); f.set(signals.harmony, AT.harmony);
+    noticed.forEach((o, i) => {
+      const at = AT.objects + i * 12;
+      f.set([o.x * WORLD.w, o.y * WORLD.h, o.vx * WORLD.w, o.vy * WORLD.h, o.radius * WORLD.w, o.presence * felt(o)], at);
+      u[at + 6] = o.role % (v?.effect.roles.length ?? 1);
+      f[at + 7] = o.hue;
+      f.set([...o.color, 1], at + 8);
+    });
+    this.device.queue.writeBuffer(to, 0, data);
+  }
+
+  /** How far and how strongly each object is filled in: as its own effect or the background wants. */
+  private writeFills(size: GPUBuffer, objects: TrackedObject[], dt: number) {
+    const data = new Float32Array(16 * 4), k = 1 - Math.exp(-dt * 2), background = this.stage.takes.at(-1)?.effect;
+    objects.forEach((o, i) => {
+      const inside = (this.stage.ownOf(o.key) ?? background)?.inside, to = { times: inside?.times ?? 0, add: inside?.add ?? 0, on: inside && this.insideOn ? 1 : 0 };
+      const f = this.fills.get(o.key) ?? { ...to };
+      if (to.on && f.on < 0.01) Object.assign(f, { times: to.times, add: to.add });
+      if (to.on) { f.times += (to.times - f.times) * k; f.add += (to.add - f.add) * k; }
+      f.on += (to.on - f.on) * k;
+      this.fills.set(o.key, f);
+      data.set([o.radius * WORLD.w * f.times + f.add, f.on > 0.004 ? f.on : 0], i * 4);
+    });
+    for (const key of this.fills.keys()) if (!objects.some(o => o.key === key)) this.fills.delete(key);
+    this.device.queue.writeBuffer(size, 16, data);
+  }
+
   render(time: number, dt: number, signals: Signals, objects: TrackedObject[]) {
-    const { device, view, sim } = this;
-    if (!view || !this.running) return;
+    const { device, view, stage } = this;
+    if (!view || this.stopped) return;
+    stage.step(dt, objects, signals.beats, this.status);
+    this.cast();
+    this.running += Math.max(-QUALITY_SPEED * dt, Math.min(QUALITY_SPEED * dt, this.quality - this.running));
+    const scale = this.running < 0.6 ? LOW_SCALE : this.running > 0.95 ? SCALE : this.scale;
+    if (scale !== this.scale) { this.scale = scale; this.resizeVoices(); }
+
     this.late += dt;
     let steps = Math.floor(this.late / STEP);
     this.late -= steps * STEP;
     steps = Math.min(steps, MAX_STEPS);
 
-    const f = new Float32Array(this.worldData), u = new Uint32Array(this.worldData);
-    f.fill(0);
-    f.set([WORLD.w, WORLD.h, STEP, time, signals.level, signals.bass, signals.treble, signals.hit, signals.hitAge, signals.beat, signals.bar]);
-    u[11] = this.stepCount; u[12] = objects.length; u[13] = sim.particleCount; u[14] = sim.gridW; u[15] = sim.gridH;
-    f.set([signals.kick, signals.snare, signals.hat, signals.energy, signals.kickAge, signals.snareAge, signals.hatAge, signals.build, signals.brightness, signals.beats], AT.music);
-    f.set(signals.bands, AT.bands); f.set(signals.notes, AT.notes); f.set(signals.harmony, AT.harmony);
-    objects.forEach((o, i) => {
-      const at = AT.objects + i * 12;
-      f.set([o.x * WORLD.w, o.y * WORLD.h, o.vx * WORLD.w, o.vy * WORLD.h, o.radius * WORLD.w, o.presence], at);
-      u[at + 6] = o.role % this.effect.roles.length;
-      f[at + 7] = o.hue;
-      f.set([...o.color, 1], at + 8);
-    });
-    device.queue.writeBuffer(this.shared.world, 0, this.worldData);
-    device.queue.writeBuffer(this.shared.params, 0, new Float32Array(Object.values(this.effect.params).map(p => p.value)));
+    const on = this.voices.map(v => v?.ready ? v : null);
+    for (const v of on) {
+      if (!v) continue;
+      v.age += dt;
+      v.sim.setQuality(this.running);
+      for (const o of objects) {
+        const to = stage.feels(v.effect, o.key), now = v.felt.get(o.key) ?? to;
+        v.felt.set(o.key, now + (to - now) * (1 - Math.exp(-dt * 5)));
+      }
+      for (const key of v.felt.keys()) if (!objects.some(o => o.key === key)) v.felt.delete(key);
+      this.writeWorld(v.worldData, v.shared.world, time, signals, objects, v);
+      device.queue.writeBuffer(v.shared.params, 0, new Float32Array(Object.values(v.effect.params).map(p => p.value)));
+    }
+    this.writeWorld(this.worldData, this.world, time, signals, objects);
+    this.writeFills(view.size, objects, dt);
 
-    const fill = this.effect.inside;
-    device.queue.writeBuffer(view.size, 16, new Float32Array([fill?.times ?? 0, fill?.add ?? 0, fill && this.insideOn ? 1 : 0, 0]));
     const e = device.createCommandEncoder(), slot = this.timing?.free.pop(), querySet = this.timing?.set;
-    sim.clear(e);
+    for (const v of on) v?.sim.clear(e);
     const c = e.beginComputePass(slot ? { timestampWrites: { querySet: querySet!, beginningOfPassWriteIndex: 0 } } : undefined);
-    sim.compute(c, steps);
+    for (const v of on) v?.sim.compute(c, steps);
     c.end();
     this.stepCount = (this.stepCount + Math.max(steps, 1)) >>> 0;
 
-    const side = view.sides[sim.draw(e)];
+    const pictures = on.map(v => v && { effect: v.effect, picture: v.sim.outputs[v.sim.draw(e, stage.extent(v.effect))] });
+    // one effect alone is shown as it is: the mixer would give the same picture and cost memory traffic
+    const alone = stage.alone(), only = alone && pictures.find(p => p?.effect === alone)?.picture;
+    let picture = only && only.width === view.w && only.height === view.h ? only : null;
+    if (picture && alone && this.plainEffect !== alone) {
+      const [r, g] = lookOf(alone);
+      e.beginRenderPass({ colorAttachments: [{ view: this.plainLook.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r, g, b: 0, a: 0 } }] }).end();
+      this.plainEffect = alone;
+    }
+    if (!picture) { this.mixer.draw(e, stage, pictures, time); picture = this.mixer.light!; }
+    const side = view.side(picture);
     view.down.forEach((t, i) => fullscreenPass(e, t, this.downPipe, i ? view.downBinds[i - 1] : side.first));
     for (let i = view.up.length - 1; i >= 0; i--) fullscreenPass(e, view.up[i], this.upPipe, view.upBinds[i]);
     const readLeds = this.ledsOn ? this.leds.encode(e, view.leds) : null;
@@ -222,7 +350,7 @@ fn filled(p: vec2f, middle: vec2f, r: f32) -> vec3f {
       const [a, b] = new BigUint64Array(slot.getMappedRange());
       const ms = Number(b - a) / 1e6;
       slot.unmap(); this.timing!.free.push(slot);
-      if (ms > 0 && ms < 200) this.gpuMs += (ms - this.gpuMs) * (this.gpuMs ? 0.05 : 1);
+      if (ms > 0 && ms < 200 && !this.rehearsing) this.gpuMs += (ms - this.gpuMs) * (this.gpuMs ? 0.05 : 1);
     }, () => {});
   }
 }

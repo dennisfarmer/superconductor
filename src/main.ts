@@ -1,4 +1,5 @@
-/** Address options: ?effect=name, ?tracking=ws://host:port/path, ?demo (moving stand-in objects), ?clean (no text). */
+/** Address options: ?effect=name, ?tracking=ws://host:port/path, ?demo (moving stand-in objects), ?clean (no text),
+ *  ?own (every object its own effect). */
 import { LIMIT_MS, nextCount, TARGET_MS } from './core/budget.ts';
 import { Engine } from './core/engine.ts';
 import { IDENTITY, solve } from './core/mapping.ts';
@@ -9,9 +10,11 @@ import { LedPreview } from './core/led-preview.ts';
 import { LED_COUNT } from './core/leds.ts';
 import { closeMenu, openMenu } from './core/menu.ts';
 import type { Item } from './core/menu.ts';
+import type { Effect, Param } from './core/effect.ts';
 import { Overview } from './core/overview.ts';
 import { nextPage, pageOf, withKeys } from './core/sets.ts';
 import { TestPoints } from './core/points.ts';
+import { MAX_OWN, Stage, STAGE_PARAMS } from './core/stage.ts';
 import { AudioFile } from './music/audio-file.ts';
 import { MusicPanel } from './music/panel.ts';
 import { PlayerBar } from './music/player-bar.ts';
@@ -25,6 +28,8 @@ const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as
 const canvas = el<HTMLCanvasElement>('view'), hud = el('hud'), panel = el('panel'), guide = el('guide');
 const stored = (key: string) => localStorage.getItem(key);
 let effect = EFFECTS.find(e => e.name === (options.get('effect') ?? stored('effect'))) ?? EFFECTS[0];
+const stage = new Stage<Effect>();
+stage.show(effect);
 const objects = new Objects();
 const tracking = new Tracking(objects, options.get('tracking') ?? 'ws://localhost:9100/ws/tracking');
 let demo = options.has('demo');
@@ -80,14 +85,18 @@ if (options.get('music') === 'live') playLive();
 
 // ---- sliders
 /** Every slider as the effects define it, noted before anything moves. */
-const DEFAULTS = new Map(EFFECTS.flatMap(e => Object.values(e.params)).map(p => [p, p.value]));
+const DEFAULTS = new Map([...EFFECTS.map(e => e.params), STAGE_PARAMS].flatMap(p => Object.values<Param>(p)).map(p => [p, p.value]));
+let sections = '';
 
 function drawSliders() {
-  const params = Object.entries(effect.params), reset = document.createElement('button');
+  // of every effect on the screen, the background first, then those that belong to all
+  const own = [...stage.areas.values()].flatMap(a => a.want && a.want !== effect ? [a.want] : []);
+  const groups: [string, Record<string, Param>][] = [[effect.name, effect.params], ...[...new Set(own)].map(e => [`${e.name} (circles)`, e.params] as [string, Record<string, Param>]), ['changes and circles with their own effect', STAGE_PARAMS]];
+  const params = groups.flatMap(([, p]) => Object.entries(p)), reset = document.createElement('button');
   const changed = () => { reset.disabled = params.every(([, p]) => p.value === DEFAULTS.get(p)); };
   reset.textContent = 'reset to defaults';
   reset.onclick = () => { for (const [, p] of params) p.value = DEFAULTS.get(p)!; drawSliders(); };
-  panel.replaceChildren(...params.map(([name, p]) => {
+  const slider_ = ([name, p]: [string, Param]) => {
     const row = document.createElement('label'), slider = document.createElement('input'), value = document.createElement('span');
     Object.assign(slider, { type: 'range', min: p.min, max: p.max, step: (p.max - p.min) / 200, value: p.value });
     value.textContent = String(+p.value.toPrecision(3));
@@ -97,8 +106,15 @@ function drawSliders() {
     about.append(from, ` ${p.about}`);
     row.append(name.replace(/[A-Z]/g, c => ` ${c.toLowerCase()}`), slider, value, about);
     return row;
-  }), reset);
+  };
+  panel.replaceChildren(...groups.flatMap(([name, p]) => { const h = document.createElement('h3'); h.textContent = name; return [h, ...Object.entries(p).map(slider_)]; }), reset);
   changed();
+  sections = groups.map(([name]) => name).join();
+}
+/** Draws them again if other effects are on the screen now. */
+function checkSliders() {
+  const own = [...new Set([...stage.areas.values()].flatMap(a => a.want && a.want !== effect ? [a.want] : []))];
+  if (!panel.hidden && sections !== [effect.name, ...own.map(e => `${e.name} (circles)`), 'changes and circles with their own effect'].join()) drawSliders();
 }
 drawSliders();
 
@@ -129,7 +145,22 @@ function hideNotice() { clearTimeout(noticeTimer); el('notice').hidden = true; }
 const overview = new Overview(el('overview'), PAGES, e => use(e.name));
 const viewAll = () => { closeMenu(); hideNotice(); overview.toggle(effect); };
 
-/** Changes the effect in place, so the music, circles and tracking carry on. */
+// ---- objects with an effect of their own: one chosen for a circle, or with `ownOn` one for each object
+let ownOn = options.has('own') || stored('own effects') !== null;
+/** From the background's page, so they belong together, and more if that has too few. */
+function setOwn(on = ownOn) {
+  ownOn = on;
+  if (on) localStorage.setItem('own effects', '1'); else localStorage.removeItem('own effects');
+  const near = KEYED[pageOf(PAGES, effect, page)].effects;
+  stage.auto = on ? near.length > MAX_OWN ? near : [...near, ...KEYED.flatMap(p => p.effects).filter(e => !near.includes(e)).slice(0, MAX_OWN + 1 - near.length)] : null;
+}
+setOwn();
+function say(text: string) {
+  const notice = el('notice');
+  notice.textContent = text; notice.hidden = false;
+  clearTimeout(noticeTimer); noticeTimer = window.setTimeout(hideNotice, 3000);
+}
+
 const ledPreview = new LedPreview(el<HTMLCanvasElement>('floor'), el('table'));
 let leds = stored('leds') !== null;
 function showLeds(on: boolean) {
@@ -139,6 +170,7 @@ function showLeds(on: boolean) {
 }
 showLeds(leds);
 
+/** Changes the background, in place, so the music, circles and tracking carry on. */
 function use(name: string) {
   hideNotice();
   const next = EFFECTS.find(e => e.name === name);
@@ -149,9 +181,10 @@ function use(name: string) {
   const url = new URL(location.href);
   url.searchParams.delete('effect');
   history.replaceState(null, '', url);
+  stage.show(effect);
+  setOwn();
   drawSliders();
-  points.setRoles(effect.roles);
-  void start().catch(fail);
+  points.refresh();
 }
 const setDemo = (on: boolean) => { demo = on; if (!on) objects.update('demo', [], 1); };
 const fullScreen = () => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
@@ -173,19 +206,35 @@ const backgroundMenu = (): Item[] => [
   { label: 'circles', keys: 'R', checked: shown.circles, run: () => show('circles', !shown.circles) },
   { label: 'sliders', keys: 'P', checked: !panel.hidden, run: () => { panel.hidden = !panel.hidden; } },
   { label: 'LED preview', keys: 'L', checked: leds, run: () => showLeds(!leds) },
+  { label: 'every object its own effect', keys: 'O', checked: ownOn, run: () => setOwn(!ownOn) },
   { label: 'demo objects', keys: 'D', checked: demo, run: () => setDemo(!demo) },
   { label: 'full screen', keys: 'F', checked: !!document.fullscreenElement, run: fullScreen },
   { heading: 'circles' },
   { label: 'add', keys: 'click' },
   { label: 'move', keys: 'drag' },
   { label: 'resize', keys: 'scroll' },
-  { label: 'remove, or change role', keys: 'right-click it' },
+  { label: 'remove, role, own effect', keys: 'right-click it' },
   { label: 'remove all', keys: 'backspace', run: () => points.clear() },
   { heading: 'more' },
   { label: 'match camera to screen', keys: 'C', run: () => calibrate('c') },
   { label: 'this menu', keys: 'M, right-click' },
 ];
-const points = new TestPoints(el('points'), effect.roles, (x, y) => { Object.assign(menuAt, { x, y }); return backgroundMenu(); });
+const named = (name: string | null) => EFFECTS.find(e => e.name === name) ?? null;
+const points = new TestPoints(el('points'), {
+  roles: own => (named(own) ?? effect).roles,
+  items: (own, set) => [
+    { heading: 'shows' },
+    { label: 'the background', checked: !own, run: () => set(null) },
+    { label: own ?? 'an effect of its own...', checked: !!own, run: () => { closeMenu(); hideNotice(); overview.toggle(named(own) ?? effect, true, e => set(e.name)); } },
+  ],
+  give(key, own) {
+    const e = named(own);
+    if (own && !e) return false;                              // saved before an effect was renamed
+    const possible = stage.choose(key, e);
+    if (!possible) say(`At most ${MAX_OWN} different effects round circles at once`);
+    return possible;
+  },
+}, (x, y) => { Object.assign(menuAt, { x, y }); return backgroundMenu(); });
 
 addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement).matches('input:not([type=range])')) return;
@@ -203,6 +252,7 @@ addEventListener('keydown', e => {
   else if (key === 'l') showLeds(!leds);
   else if (key === 'r') show('circles', !shown.circles);
   else if (key === 'd') setDemo(!demo);
+  else if (key === 'o') setOwn(!ownOn);
   else if (key === 'f') fullScreen();
   else if (key === 'Backspace') points.clear();
   else if (key === '0') turnPage();
@@ -217,20 +267,19 @@ function demoObjects(t: number): Sighting[] {
   ];
 }
 
-let current: Engine | null = null, starts = 0;
+let current: Engine | null = null, rehearsed: Promise<void> | null = null;
 /** For comparing pictures in tests: `debug.freeze()` holds one moment still. */
 let frozen = 0;
-if (import.meta.env.DEV) Object.assign(window, { debug: { freeze: () => { frozen = frozen ? 0 : performance.now(); }, engine: () => current } });
+if (import.meta.env.DEV) Object.assign(window, { debug: { freeze: () => { frozen = frozen ? 0 : performance.now(); }, engine: () => current, rehearsed: () => rehearsed, stage, params: STAGE_PARAMS, use, effects: EFFECTS } });
 async function start() {
-  const turn = ++starts, engine = await Engine.create(canvas, effect);
-  if (turn !== starts) { engine.destroy(); return; }          // another effect was chosen meanwhile
-  current?.destroy();
+  const engine = await Engine.create(canvas, stage);
   current = engine;
+  rehearsed = engine.rehearse(EFFECTS);
   let size = '', last = performance.now(), fps = 60, checked = 0;
   void engine.lost.then(info => {
-    if (current !== engine) return;                           // replaced on purpose
     console.warn('GPU connection lost, starting again:', info.message);
     current = null;
+    stage.restart();
     setTimeout(() => void start().catch(fail), 1000);
   });
   const frame = (now: number) => {
@@ -250,7 +299,8 @@ async function start() {
       checked = now;
       engine.setQuality(nextCount(engine.quality, 1, engine.gpuMs));
       drawGuide();
-      hud.textContent = `${effect.name}  ${size}  ${fps.toFixed(0)} fps
+      checkSliders();
+      hud.textContent = `${effect.name}${[...new Set([...stage.areas.values()].flatMap(a => a.want ? [a.want.name] : []))].map(n => ` + ${n}`).join('')}  ${size}  ${fps.toFixed(0)} fps
 GPU ${engine.gpuMs ? engine.gpuMs.toFixed(1) : '?'} ms (aim ${TARGET_MS}, limit ${LIMIT_MS})  quality ${(engine.quality * 100).toFixed(0)}%
 ${music.name}: ${music.status}
 tracking ${tracking.connected ? `${tracking.rate.toFixed(0)}/s, ${tracking.raw.length} objects` : 'not connected'}${demo ? '  demo objects' : ''}
@@ -258,10 +308,11 @@ tracking ${tracking.connected ? `${tracking.rate.toFixed(0)}/s, ${tracking.raw.l
 click         add a circle        r  circles on/off
 drag          move it             t  this text on/off
 scroll        resize it           p  sliders
-right-click   remove it, or       d  demo objects
-              change its role     c  match camera to screen
+right-click   remove it, role,    d  demo objects
+              its own effect      c  match camera to screen
 right-click   menu (or m)         f  full screen
  elsewhere                        backspace  remove all circles
+o  every object its own effect${ownOn ? ' (on)' : ''}
 a  audio file    s  SuperConductor, live    b  made-up beat    space  pause    ←→  5 s
 l  preview of the LED lights round the table (${LED_COUNT})
 ${pageName()}:  ${KEYED[page].effects.map((e, i) => `${i + 1} ${e.name}`).join('   ')}   0 next page   9 view all`;

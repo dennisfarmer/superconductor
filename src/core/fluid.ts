@@ -2,8 +2,9 @@
  *  Once a frame: carry and push the velocity, find the pressure, take out what would squeeze the
  *  water, then carry the colour. The edges are open: water and colour can leave. */
 import type { FluidEffect } from './effect.ts';
-import { bind, FULLSCREEN, fullscreenPass, LIGHT, lightTexture, prelude, shader } from './gpu.ts';
+import { bind, compute, FULLSCREEN, fullscreenPass, LIGHT, lightTexture, limit, prelude, render, shader } from './gpu.ts';
 import type { Shared, Simulation } from './gpu.ts';
+import type { Rect } from './stage.ts';
 
 const WATER = [480, 270];
 const DYE = [1280, 720], LOW_DYE = [960, 540];
@@ -72,10 +73,12 @@ fn dragged(p: vec2f, v: vec2f) -> vec2f {
 }`;
 
 export class Fluid implements Simulation {
+  readonly ready: Promise<unknown>;
   outputs: GPUTexture[] = [];
   gridW = 0;
   gridH = 0;
   readonly particleCount = 0;
+  readonly share = 1;
   private shared: Shared;
   private frame: GPUBuffer;
   private sampler: GPUSampler;
@@ -88,8 +91,8 @@ export class Fluid implements Simulation {
   private wide: GPUBindGroupLayout;
   private exact: GPUBindGroupLayout;
   private view: GPUBindGroupLayout;
-  private pipes: Record<'stir' | 'project' | 'carry' | 'measure' | 'relax', GPUComputePipeline>;
-  private lookPipe: GPURenderPipeline;
+  private pipes = {} as Record<'stir' | 'project' | 'carry' | 'measure' | 'relax', GPUComputePipeline>;
+  private lookPipe!: GPURenderPipeline;
   private pressureBinds: GPUBindGroup[];
 
   constructor(shared: Shared, effect: FluidEffect) {
@@ -111,11 +114,12 @@ export class Fluid implements Simulation {
     this.exact = layout(GPUShaderStage.COMPUTE, 3, read, readExact, write(EXACT));
     this.view = layout(GPUShaderStage.FRAGMENT, 2, read, read);
 
-    const pipe = (name: string, group: GPUBindGroupLayout, code: string) => device.createComputePipeline({
+    const jobs: Promise<unknown>[] = [];
+    const pipe = (name: keyof Fluid['pipes'], group: GPUBindGroupLayout, code: string) => jobs.push(compute(device, {
       layout: device.createPipelineLayout({ bindGroupLayouts: [group] }),
       compute: { module: shader(device, `${effect.name} ${name}`, `${prelude(effect)}
 const SOLID = ${effect.solid !== false};${HELPERS}${code}`) },
-    });
+    }, p => { this.pipes[name] = p; }));
     const main = '@compute @workgroup_size(8, 8) fn main(@builtin(global_invocation_id) id: vec3u)';
     const WIDE_WGSL = `
 @group(0) @binding(6) var dye: texture_2d<f32>;
@@ -123,8 +127,7 @@ const SOLID = ${effect.solid !== false};${HELPERS}${code}`) },
 fn dyeAt(p: vec2f) -> vec4f { return textureSampleLevel(dye, smooth_, p / W.size, 0.); }
 ${effect.wgsl}`;
     const EXACT_WGSL = '@group(0) @binding(6) var out: texture_storage_2d<rg32float, write>;';
-    this.pipes = {
-      stir: pipe('stir', this.wide, `${WIDE_WGSL}
+    pipe('stir', this.wide, `${WIDE_WGSL}
 fn spin(g: vec2i) -> f32 { return cell(g + vec2i(1, 0)).y - cell(g - vec2i(1, 0)).y - cell(g + vec2i(0, 1)).x + cell(g - vec2i(0, 1)).x; }
 ${main} {
   let size = textureDimensions(out);
@@ -143,8 +146,8 @@ ${main} {
   if (!SOLID) { v = dragged(p, v); }
   v *= min(1., 5000. / max(length(v), 1.));
   textureStore(out, id.xy, vec4f(v, 0., 0.));
-}`),
-      measure: pipe('measure', this.exact, `${EXACT_WGSL}
+}`);
+    pipe('measure', this.exact, `${EXACT_WGSL}
 fn dyeAt(p: vec2f) -> vec4f { return vec4f(0.); }   // not available here
 ${effect.wgsl}
 ${main} {
@@ -155,14 +158,14 @@ ${main} {
   let spread = (cell(g + vec2i(1, 0)).x - cell(g - vec2i(1, 0)).x + cell(g + vec2i(0, 1)).y - cell(g - vec2i(0, 1)).y) * .5 / h;
   let added = clamp(finite(drip(p)).a, -200., 200.) * (1. - solid(p).z);
   textureStore(out, id.xy, vec4f(textureLoad(pressure, g, 0).x, (spread - added) * h * h, 0., 0.));
-}`),
-      relax: pipe('relax', this.exact, `${EXACT_WGSL}
+}`);
+    pipe('relax', this.exact, `${EXACT_WGSL}
 ${main} {
   if (any(id.xy >= textureDimensions(out))) { return; }
   let g = vec2i(id.xy); let want = textureLoad(pressure, g, 0).y;
   textureStore(out, id.xy, vec4f((at(g + vec2i(1, 0)) + at(g - vec2i(1, 0)) + at(g + vec2i(0, 1)) + at(g - vec2i(0, 1)) - want) * .25, want, 0., 0.));
-}`),
-      project: pipe('project', this.wide, `${WIDE_WGSL}
+}`);
+    pipe('project', this.wide, `${WIDE_WGSL}
 ${main} {
   let size = textureDimensions(out);
   if (any(id.xy >= size)) { return; }
@@ -170,8 +173,8 @@ ${main} {
   let v = cell(g) - vec2f(at(g + vec2i(1, 0)) - at(g - vec2i(1, 0)), at(g + vec2i(0, 1)) - at(g - vec2i(0, 1))) * .5 / h;
   let s = solid((vec2f(id.xy) + .5) * h);
   textureStore(out, id.xy, vec4f(clamp(mix(v, s.xy, s.z), vec2f(-6000.), vec2f(6000.)), 0., 0.));
-}`),
-      carry: pipe('carry', this.wide, `${WIDE_WGSL}${effect.keep ?? ''}
+}`);
+    pipe('carry', this.wide, `${WIDE_WGSL}${effect.keep ?? ''}
 ${main} {
   let size = vec2f(textureDimensions(out));
   if (any(vec2f(id.xy) >= size)) { return; }
@@ -186,8 +189,7 @@ ${effect.keep ? '  textureStore(out, id.xy, clamp(finite(keep(p, c, uv * W.size 
   c /= 1. + max(new_.a, 0.) * F.dt;   // added water thins what is there
   c += vec4f(more, max(more.r, max(more.g, more.b)));
   textureStore(out, id.xy, min(c, vec4f(16.)));
-`}}`),
-    };
+`}}`);
     this.pressureBinds = [0, 1].map(k => bind(device, this.exact, world, params, this.frame, this.sampler, this.velocity[1], this.pressure[k], this.pressure[1 - k]));
 
     const module = shader(device, `${effect.name} look`, `${prelude(effect)}
@@ -214,7 +216,8 @@ fn smoothDye(uv: vec2f) -> vec4f {
   let slope = (vec2f(smoothDye(uv + vec2f(e.x, 0.)).a, smoothDye(uv + vec2f(0., e.y)).a) - d.a) / 1.5;
   return vec4f(max(look(uv * W.size, d, slope, textureSampleLevel(water, smooth_, uv, 0.).xy), vec3f(0.)), 1.);
 }`);
-    this.lookPipe = device.createRenderPipeline({ layout: device.createPipelineLayout({ bindGroupLayouts: [this.view] }), vertex: { module }, fragment: { module, targets: [{ format: LIGHT }] } });
+    jobs.push(render(device, { layout: device.createPipelineLayout({ bindGroupLayouts: [this.view] }), vertex: { module }, fragment: { module, targets: [{ format: LIGHT }] } }, p => { this.lookPipe = p; }));
+    this.ready = Promise.all(jobs);
   }
 
   private texture([w, h]: number[], format: GPUTextureFormat) {
@@ -257,9 +260,9 @@ fn smoothDye(uv: vec2f) -> vec4f {
     this.dye.reverse();
   }
 
-  draw(encoder: GPUCommandEncoder) {
+  draw(encoder: GPUCommandEncoder, part: Rect | null) {
     const { device, world, params } = this.shared;
-    fullscreenPass(encoder, this.outputs[0].createView(), this.lookPipe, bind(device, this.view, world, params, this.sampler, this.velocity[0], this.dye[0]));
+    fullscreenPass(encoder, this.outputs[0].createView(), this.lookPipe, bind(device, this.view, world, params, this.sampler, this.velocity[0], this.dye[0]), undefined, pass => limit(pass, part, this.gridW, this.gridH));
     return 0;
   }
 

@@ -2,8 +2,9 @@
  *  Once a frame: every agent senses, steers, walks and leaves its trail; the trail spreads and fades;
  *  then the distance along the threads from wherever paths start is brought up to date. */
 import type { TrailsEffect } from './effect.ts';
-import { bind, FULLSCREEN, fullscreenPass, LIGHT, lightTexture, prelude, shader } from './gpu.ts';
+import { bind, compute, FULLSCREEN, fullscreenPass, LIGHT, lightTexture, limit, prelude, render, shader } from './gpu.ts';
 import type { Shared, Simulation } from './gpu.ts';
+import type { Rect } from './stage.ts';
 import { WORLD } from './world.wgsl.ts';
 
 const GRID = [1920, 1080], LOW_GRID = [1280, 720];
@@ -27,10 +28,12 @@ fn finite(v: vec4f) -> vec4f { return select(v, vec4f(0.), (bitcast<vec4u>(v) & 
 `;
 
 export class Trails implements Simulation {
+  readonly ready: Promise<unknown>;
   outputs: GPUTexture[] = [];
   gridW = 0;
   gridH = 0;
   particleCount: number;
+  readonly share = 1;                    // `walk` already allows for running fewer
   private shared: Shared;
   private count: number;
   private frame: GPUBuffer;
@@ -42,8 +45,8 @@ export class Trails implements Simulation {
   private old: GPUTexture[] = [];        // replaced by another size, freed once no longer in use
   private grid = GRID;
   private layouts: Record<'walk' | 'grow' | 'path' | 'look', GPUBindGroupLayout>;
-  private pipes: Record<'walk' | 'grow' | 'path', GPUComputePipeline>;
-  private lookPipe: GPURenderPipeline;
+  private pipes = {} as Record<'walk' | 'grow' | 'path', GPUComputePipeline>;
+  private lookPipe!: GPURenderPipeline;
 
   constructor(shared: Shared, effect: TrailsEffect) {
     const { device } = this.shared = shared;
@@ -71,12 +74,12 @@ export class Trails implements Simulation {
       look: layout(GPUShaderStage.FRAGMENT),
     };
     const code = `${prelude(effect)}${HELPERS}${effect.wgsl}`;
-    const pipe = (name: 'walk' | 'grow' | 'path', wgsl: string) => device.createComputePipeline({
+    const jobs: Promise<unknown>[] = [];
+    const pipe = (name: 'walk' | 'grow' | 'path', wgsl: string) => jobs.push(compute(device, {
       layout: device.createPipelineLayout({ bindGroupLayouts: [this.layouts[name]] }),
       compute: { module: shader(device, `${effect.name} ${name}`, code + wgsl) },
-    });
-    this.pipes = {
-      walk: pipe('walk', `
+    }, p => { this.pipes[name] = p; }));
+    pipe('walk', `
 @group(0) @binding(6) var<storage, read_write> agents: array<Agent>;
 @group(0) @binding(7) var<storage, read_write> fresh: array<atomic<u32>>;
 fn ahead(a: Agent, i: u32, way: f32, reach: f32) -> f32 {
@@ -123,8 +126,8 @@ fn ahead(a: Agent, i: u32, way: f32, reach: f32) -> f32 {
   let g = min(vec2u(a.pos / h), size - 1u);
   let at = (g.y * size.x + g.x) * 4u;
   for (var k = 0u; k < 4u; k++) { if (c[k] > 0u) { atomicAdd(&fresh[at + k], c[k]); } }
-}`),
-      grow: pipe('grow', `
+}`);
+    pipe('grow', `
 @group(0) @binding(6) var<storage, read_write> fresh: array<vec4u>;
 @group(0) @binding(7) var out: texture_storage_2d<rgba16float, write>;
 @compute @workgroup_size(8, 8) fn main(@builtin(global_invocation_id) id: vec3u) {
@@ -143,8 +146,8 @@ fn ahead(a: Agent, i: u32, way: f32, reach: f32) -> f32 {
     c *= 1. - o.presence * (1. - smoothstep(o.radius - 6., o.radius, distance(p, o.pos)));
   }
   textureStore(out, id.xy, clamp(c, vec4f(0.), vec4f(64.)));
-}`),
-      path: pipe('path', `
+}`);
+    pipe('path', `
 @group(0) @binding(6) var out: texture_storage_2d<rgba16float, write>;
 @compute @workgroup_size(8, 8) fn main(@builtin(global_invocation_id) id: vec3u) {
   let size = textureDimensions(out);
@@ -165,8 +168,7 @@ fn ahead(a: Agent, i: u32, way: f32, reach: f32) -> f32 {
     }
   }
   textureStore(out, id.xy, vec4f(d, 0., 0., 0.));
-}`),
-    };
+}`);
 
     const module = shader(device, `${effect.name} look`, `${code}
 ${FULLSCREEN}
@@ -188,7 +190,8 @@ fn sum(t: vec4f) -> f32 { return t.r + t.g + t.b; }
   let slope = (vec2f(sum(smoothTrail(uv + vec2f(e.x, 0.))), sum(smoothTrail(uv + vec2f(0., e.y)))) - sum(t)) / 1.5;
   return vec4f(max(look(uv * W.size, t, slope, pathAt(uv * W.size)), vec3f(0.)), 1.);
 }`);
-    this.lookPipe = device.createRenderPipeline({ layout: device.createPipelineLayout({ bindGroupLayouts: [this.layouts.look] }), vertex: { module }, fragment: { module, targets: [{ format: LIGHT }] } });
+    jobs.push(render(device, { layout: device.createPipelineLayout({ bindGroupLayouts: [this.layouts.look] }), vertex: { module }, fragment: { module, targets: [{ format: LIGHT }] } }, p => { this.lookPipe = p; }));
+    this.ready = Promise.all(jobs);
   }
 
   private texture([w, h]: number[]) {
@@ -230,8 +233,8 @@ fn sum(t: vec4f) -> f32 { return t.r + t.g + t.b; }
     for (let i = 0; i < ROUNDS; i++) run(pipes.path, this.group(layouts.path, path[i % 2], path[1 - i % 2]), ...over(PATH));
   }
 
-  draw(encoder: GPUCommandEncoder) {
-    fullscreenPass(encoder, this.outputs[0].createView(), this.lookPipe, this.group(this.layouts.look, this.path[0]));
+  draw(encoder: GPUCommandEncoder, part: Rect | null) {
+    fullscreenPass(encoder, this.outputs[0].createView(), this.lookPipe, this.group(this.layouts.look, this.path[0]), undefined, pass => limit(pass, part, this.gridW, this.gridH));
     return 0;
   }
 

@@ -76,7 +76,7 @@ test('collections of any size become pages of eight, wrap round, and miss none',
   assert.equal(new Set(EFFECTS.map(e => e.name)).size, EFFECTS.length);
   const keyed = withKeys(PAGES), extras = PAGES.filter(p => p.extra).flatMap(p => p.effects);
   assert.equal(nextPage(keyed.length - 1, keyed.length), 0);
-  assert.deepEqual(extras.map(e => e.name), ['rhythm_x', 'aquarium bright']);
+  assert.deepEqual(extras.map(e => e.name), ['rhythm_x', 'aquarium bright', 'ranger union']);
   assert.ok(keyed.every(p => p.effects.length <= PAGE_SIZE && !p.effects.some(e => extras.includes(e))));
   assert.equal(keyed.flatMap(p => p.effects).length + extras.length, EFFECTS.length);
   assert.equal(pageOf(PAGES, extras[0], 2), 2);

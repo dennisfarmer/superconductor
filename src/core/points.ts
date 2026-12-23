@@ -9,18 +9,26 @@ import type { Objects, Sighting } from './objects.ts';
 
 const COLORS: [number, number, number][] = [[1, .5, .2], [.2, 1, .75], [.75, .45, 1], [1, .85, .3], [.35, .65, 1], [1, .35, .55]];
 const SAVED = 'test points';
+/** What the points need to know about effects. A point can have an effect of its own, by name. */
+export type Hooks = {
+  roles(own: string | null): string[];
+  /** Menu lines to choose a point's own effect; `set` takes the choice. */
+  items(own: string | null, set: (own: string | null) => void): Item[];
+  /** Called with the key it has in `Objects`. False: not possible. */
+  give(key: string, own: string | null): boolean;
+};
 
 export class TestPoints {
-  private points = new Map<string, { at: Sighting & { role: number }; ring: HTMLElement }>();
+  private points = new Map<string, { at: Sighting & { role: number }; own: string | null; ring: HTMLElement }>();
   private layer: HTMLElement;
-  private roles: string[];
+  private hooks: Hooks;
   private next = 0;
 
-  /** `roles`: what an object can act as in this effect. `background`: the menu for empty space. */
-  constructor(layer: HTMLElement, roles: string[], background: (x: number, y: number) => Item[]) {
+  /** `background`: the menu for empty space. */
+  constructor(layer: HTMLElement, hooks: Hooks, background: (x: number, y: number) => Item[]) {
     this.layer = layer;
-    this.roles = roles;
-    try { for (const p of JSON.parse(localStorage.getItem(SAVED) ?? '[]')) this.add(p.x, p.y, p.radius, p.role); } catch { /* start empty */ }
+    this.hooks = hooks;
+    try { for (const p of JSON.parse(localStorage.getItem(SAVED) ?? '[]')) this.add(p.x, p.y, p.radius, p.role, p.own); } catch { /* start empty */ }
     onRightClick(e => {
       const key = (e.target as HTMLElement).dataset.key;
       openMenu(e.clientX, e.clientY, key === undefined ? background(e.clientX, e.clientY) : this.menu(key));
@@ -35,8 +43,8 @@ export class TestPoints {
 
   get count() { return this.points.size; }
 
-  /** For a new effect. Each point keeps its place in the list of roles. */
-  setRoles(roles: string[]) { this.roles = roles; for (const key of this.points.keys()) this.place(key); }
+  /** For a new background. Each point keeps its place in the list of roles. */
+  refresh() { for (const key of this.points.keys()) this.place(key); }
 
   clear() { for (const key of [...this.points.keys()]) this.remove(key); }
 
@@ -47,15 +55,16 @@ export class TestPoints {
   private at(e: MouseEvent) { const b = this.layer.getBoundingClientRect(); return { x: (e.clientX - b.left) / b.width, y: (e.clientY - b.top) / b.height }; }
 
   private menu(key: string): Item[] {
-    const p = this.points.get(key)!;
+    const p = this.points.get(key)!, roles = this.hooks.roles(p.own);
     return [
       { label: 'remove this circle', run: () => this.remove(key) },
       { heading: 'acts as' },
-      ...this.roles.map((label, role) => ({ label, checked: p.at.role % this.roles.length === role, run: () => { p.at.role = role; this.place(key); this.save(); } })),
+      ...roles.map((label, role) => ({ label, checked: p.at.role % roles.length === role, run: () => { p.at.role = role; this.place(key); this.save(); } })),
+      ...this.hooks.items(p.own, own => { if (this.points.has(key) && this.hooks.give(`test:${key}`, own)) { p.own = own; this.place(key); this.save(); } }),
     ];
   }
 
-  private add(x: number, y: number, radius = 0.04, role = 0): string | null {
+  private add(x: number, y: number, radius = 0.04, role = 0, own: string | null = null): string | null {
     if (this.points.size >= MAX_OBJECTS) return null;
     const key = String(this.next++), ring = document.createElement('div');
     const at = { key, x, y, radius, role, color: COLORS[+key % COLORS.length], seen: true };
@@ -68,7 +77,7 @@ export class TestPoints {
       this.place(key); this.save();
     }, { passive: false });
     this.layer.append(ring);
-    this.points.set(key, { at, ring });
+    this.points.set(key, { at, ring, own: own && this.hooks.give(`test:${key}`, own) ? own : null });
     this.place(key); this.save();
     return key;
   }
@@ -86,13 +95,13 @@ export class TestPoints {
     ring.onpointerup = ring.onpointercancel = () => { ring.onpointermove = null; this.save(); };
   }
 
-  private remove(key: string) { this.points.get(key)?.ring.remove(); this.points.delete(key); this.save(); }
+  private remove(key: string) { this.hooks.give(`test:${key}`, null); this.points.get(key)?.ring.remove(); this.points.delete(key); this.save(); }
 
   private place(key: string) {
-    const { at, ring } = this.points.get(key)!;
+    const { at, ring, own } = this.points.get(key)!, roles = this.hooks.roles(own);
     ring.style.left = `${at.x * 100}%`; ring.style.top = `${at.y * 100}%`; ring.style.width = `${at.radius * 200}%`;
-    ring.dataset.role = this.roles[at.role % this.roles.length];
+    ring.dataset.role = `${own ? `${own}: ` : ''}${roles[at.role % roles.length]}`;
   }
 
-  private save() { localStorage.setItem(SAVED, JSON.stringify([...this.points.values()].map(({ at }) => ({ x: at.x, y: at.y, radius: at.radius, role: at.role })))); }
+  private save() { localStorage.setItem(SAVED, JSON.stringify([...this.points.values()].map(({ at, own }) => ({ x: at.x, y: at.y, radius: at.radius, role: at.role, ...(own ? { own } : {}) })))); }
 }

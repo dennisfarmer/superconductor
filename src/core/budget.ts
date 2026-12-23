@@ -10,3 +10,10 @@ export function nextCount(active: number, full: number, gpuMs: number): number {
   if (gpuMs > 0 && gpuMs < TARGET_MS) return Math.min(full, active * 1.05);
   return active;
 }
+
+/** The quality to go to when more effects start running, instead of finding out from slow frames: every
+ *  effect is assumed to cost as much as those before it. */
+export function makeRoom(quality: number, gpuMs: number, before: number, after: number): number {
+  const expected = before ? gpuMs * after / before : 0;
+  return expected > LIMIT_MS ? Math.max(0.2, quality * LIMIT_MS / expected) : quality;
+}

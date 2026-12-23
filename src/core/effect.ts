@@ -1,6 +1,8 @@
 /** An effect is one file: what it simulates, how music and objects move it, how it looks.
  *  README, "Adding an effect". All WGSL can use `W` (world.wgsl.ts), `P` (its sliders, by name)
  *  and the helpers in forces.wgsl.ts. */
+import type { Glyphs } from './glyphs.ts';
+
 export type Param = {
   value: number; min: number; max: number;
   /** What drives this part of the picture: 'kick', 'notes', 'circles', 'slow random drift', or
@@ -46,6 +48,8 @@ export type SceneEffect = Common & {
   /** Points of light between the background and the layers, like a particle effect's. Its WGSL can
    *  read `state[i]`, so things can stir it. Cost grows with count times the states it loops over. */
   dust?: { count: number; wgsl: string };
+  /** Letters and symbols. The background and layers can then use `glyph(k, q)` (glyphs.ts). */
+  glyphs?: Glyphs;
   /** Helpers for the background and all layers. `state[i]` holds the current state. */
   common: string;
   /**  fn background(p: vec2f) -> vec3f   light at a TV pixel */

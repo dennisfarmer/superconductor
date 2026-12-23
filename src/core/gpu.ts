@@ -1,7 +1,8 @@
 /** Small WebGPU helpers shared by the engine and the two kinds of effect. */
 import type { Effect } from './effect.ts';
 import { FORCES_WGSL } from './forces.wgsl.ts';
-import { WORLD_WGSL } from './world.wgsl.ts';
+import type { Rect } from './stage.ts';
+import { WORLD, WORLD_WGSL } from './world.wgsl.ts';
 
 export const LIGHT: GPUTextureFormat = 'rg11b10ufloat';
 
@@ -12,6 +13,8 @@ export const FULLSCREEN = /* wgsl */ `
 
 /** What each kind of effect gives the engine. */
 export interface Simulation {
+  /** Resolves once the shaders are compiled. Until then only `destroy` may be called. */
+  readonly ready: Promise<unknown>;
   /** Textures the picture can end up in, for the glow and the final pass to read. */
   readonly outputs: GPUTexture[];
   resize(width: number, height: number): void;
@@ -20,11 +23,14 @@ export interface Simulation {
   readonly gridW: number;
   readonly gridH: number;
   readonly particleCount: number;
+  /** Which part of all particles run, 0-1. */
+  readonly share: number;
   compute(pass: GPUComputePassEncoder, steps: number): void;
   /** Runs before `compute`, for buffers that start each frame empty. */
   clear(encoder: GPUCommandEncoder): void;
-  /** Draws the frame and returns which of `outputs` holds it. */
-  draw(encoder: GPUCommandEncoder): number;
+  /** Draws the frame and returns which of `outputs` holds it. Outside `part` nothing will be seen, so it
+   *  can be left out; null: nothing is seen yet. */
+  draw(encoder: GPUCommandEncoder, part: Rect | null): number;
   destroy(): void;
 }
 
@@ -32,6 +38,17 @@ export type Shared = { device: GPUDevice; world: GPUBuffer; params: GPUBuffer };
 
 export function shader(device: GPUDevice, label: string, code: string) {
   return device.createShaderModule({ label, code });
+}
+
+/** Compiles in the background, so a new effect never holds up the picture. `set` gets the pipeline. */
+export const compute = (device: GPUDevice, d: GPUComputePipelineDescriptor, set: (p: GPUComputePipeline) => void) => device.createComputePipelineAsync(d).then(set);
+export const render = (device: GPUDevice, d: GPURenderPipelineDescriptor, set: (p: GPURenderPipeline) => void) => device.createRenderPipelineAsync(d).then(set);
+
+/** Limits a pass to part of the screen. */
+export function limit(pass: GPURenderPassEncoder, part: Rect | null, w: number, h: number) {
+  const x = (v: number) => Math.min(w, Math.max(0, v / WORLD.w * w)), y = (v: number) => Math.min(h, Math.max(0, v / WORLD.h * h));
+  const x0 = part ? Math.floor(x(part.x0)) : 0, y0 = part ? Math.floor(y(part.y0)) : 0;
+  pass.setScissorRect(x0, y0, part ? Math.ceil(x(part.x1)) - x0 : 0, part ? Math.ceil(y(part.y1)) - y0 : 0);
 }
 
 /** The start of every effect shader: the world, the sliders and the forces. */
@@ -64,7 +81,8 @@ export function lightTexture(device: GPUDevice, w: number, h: number) {
   return device.createTexture({ size: [Math.max(1, w), Math.max(1, h)], format: LIGHT, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
 }
 
-export function fullscreenPass(encoder: GPUCommandEncoder, target: GPUTextureView, pipe: GPURenderPipeline, group: GPUBindGroup, timestampWrites?: GPURenderPassTimestampWrites) {
+export function fullscreenPass(encoder: GPUCommandEncoder, target: GPUTextureView, pipe: GPURenderPipeline, group: GPUBindGroup, timestampWrites?: GPURenderPassTimestampWrites, within?: (pass: GPURenderPassEncoder) => void) {
   const pass = encoder.beginRenderPass({ colorAttachments: [{ view: target, loadOp: 'clear', storeOp: 'store' }], timestampWrites });
+  within?.(pass);
   pass.setPipeline(pipe); pass.setBindGroup(0, group); pass.draw(3); pass.end();
 }
