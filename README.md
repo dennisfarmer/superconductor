@@ -30,7 +30,8 @@ Playback app have to be off. The test song is `reference/audio/test.m4a`, which 
 | Click / drag / scroll | Add a **circle** (a stand-in for a tracked object) / move it / resize it |
 | Right-click a circle | Remove it, or change what it **acts as** (food, predator, push, pull ...) |
 | Right-click elsewhere, Control-click, or `m` | Menu: everything, with its shortcut key |
-| `1` to `8` | Choose the effect; the music keeps playing |
+| `1` to `9` | Choose an effect from the current set of nine; the music keeps playing |
+| `0` | Next set, and back to the first after the last |
 | `t` / `r` | Hide the text / the circles (they still work) |
 | `p` / `d` | Sliders / two objects that move by themselves |
 | `c` | Match the camera to the screen (below) |

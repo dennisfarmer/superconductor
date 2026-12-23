@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { nextCount } from '../src/core/budget.ts';
 import { apply, IDENTITY, solve } from '../src/core/mapping.ts';
 import { Objects, readOverlay } from '../src/core/objects.ts';
+import { inSet, nextSet, setCount, setOf } from '../src/core/sets.ts';
 import type { Overlay } from '../src/core/objects.ts';
 
 const close = (a: number, b: number, e = 1e-6) => assert.ok(Math.abs(a - b) < e, `${a} is not ${b}`);
@@ -65,4 +66,14 @@ test('the budget cuts above the limit, waits in between, and recovers', () => {
   assert.equal(nextCount(210, 1000, 50), 200);
   assert.equal(nextCount(500, 1000, 3), 525);
   assert.equal(nextCount(500, 1000, 0), 500);
+});
+
+test('effects come in sets of nine that wrap round', () => {
+  const all = Array.from({ length: 20 }, (_, i) => `e${i}`);
+  assert.equal(setCount(20), 3);
+  assert.deepEqual([0, 1, 2].map(s => nextSet(s, 20)), [1, 2, 0]);
+  assert.deepEqual(inSet(all, 1)[0], { item: 'e9', key: '1' });
+  assert.deepEqual(inSet(all, 2).map(e => e.item), ['e18', 'e19']);
+  assert.equal(setOf(8), 0); assert.equal(setOf(9), 1);
+  assert.equal(nextSet(0, 8), 0); assert.equal(setCount(9), 1); assert.equal(setCount(10), 2);
 });

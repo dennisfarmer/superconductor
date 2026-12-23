@@ -17,13 +17,13 @@ export class TestPoints {
   private next = 0;
 
   /** `roles`: what an object can act as in this effect. `background`: the menu for empty space. */
-  constructor(layer: HTMLElement, roles: string[], background: () => Item[]) {
+  constructor(layer: HTMLElement, roles: string[], background: (x: number, y: number) => Item[]) {
     this.layer = layer;
     this.roles = roles;
     try { for (const p of JSON.parse(localStorage.getItem(SAVED) ?? '[]')) this.add(p.x, p.y, p.radius, p.role); } catch { /* start empty */ }
     onRightClick(e => {
       const key = (e.target as HTMLElement).dataset.key;
-      openMenu(e.clientX, e.clientY, key === undefined ? background() : this.menu(key));
+      openMenu(e.clientX, e.clientY, key === undefined ? background(e.clientX, e.clientY) : this.menu(key));
     });
     layer.addEventListener('pointerdown', e => {
       if (e.button !== 0) return;

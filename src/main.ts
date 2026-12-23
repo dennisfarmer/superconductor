@@ -7,6 +7,7 @@ import { Objects, Tracking } from './core/objects.ts';
 import type { Sighting } from './core/objects.ts';
 import { closeMenu, openMenu } from './core/menu.ts';
 import type { Item } from './core/menu.ts';
+import { inSet, nextSet, setCount, setOf } from './core/sets.ts';
 import { TestPoints } from './core/points.ts';
 import { AudioFile } from './music/audio-file.ts';
 import { MusicPanel } from './music/panel.ts';
@@ -94,8 +95,21 @@ function show(what: 'text' | 'circles', on: boolean) {
 function applyShown() { hud.hidden = !shown.text; el('points').classList.toggle('bare', !shown.circles); }
 applyShown();
 
+let set = setOf(EFFECTS.indexOf(effect)), noticeTimer = 0;
+const setName = () => `effects, set ${set + 1} of ${setCount(EFFECTS.length)}`;
+/** Goes to the next set and shows what its keys do for a moment, even with the debug text hidden. */
+function turnSet() {
+  set = nextSet(set, EFFECTS.length);
+  const notice = el('notice');
+  notice.textContent = `${setName()}\n\n${inSet(EFFECTS, set).map(({ item, key }) => `${key}  ${item.name}`).join('\n')}\n0  next set`;
+  notice.hidden = false;
+  clearTimeout(noticeTimer);
+  noticeTimer = window.setTimeout(() => { notice.hidden = true; }, 3000);
+}
+
 /** Changes the effect in place, so the music, circles and tracking carry on. */
 function use(name: string) {
+  set = setOf(EFFECTS.findIndex(e => e.name === name));
   const next = EFFECTS.find(e => e.name === name);
   if (!next || next === effect) return;
   effect = next;
@@ -110,9 +124,11 @@ function use(name: string) {
 const setDemo = (on: boolean) => { demo = on; if (!on) objects.update('demo', [], 1); };
 const fullScreen = () => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
 
+const menuAt = { x: 0, y: 0 };    // where the menu is, to open it again in place
 const backgroundMenu = (): Item[] => [
-  { heading: 'effect' },
-  ...EFFECTS.map((e, i) => ({ label: e.name, keys: String(i + 1), checked: e === effect, run: () => use(e.name) })),
+  { heading: setName() },
+  ...inSet(EFFECTS, set).map(({ item, key }) => ({ label: item.name, keys: key, checked: item === effect, run: () => use(item.name) })),
+  { label: 'next set', keys: '0', run: () => { set = nextSet(set, EFFECTS.length); openMenu(menuAt.x, menuAt.y, backgroundMenu()); } },
   { heading: 'music' },
   { label: 'audio file (or drop one here)', keys: 'A', checked: music instanceof AudioFile, run: playFile },
   { label: 'SuperConductor, live', keys: 'S', checked: music instanceof SuperConductor, run: playLive },
@@ -134,12 +150,12 @@ const backgroundMenu = (): Item[] => [
   { label: 'match camera to screen', keys: 'C', run: () => calibrate('c') },
   { label: 'this menu', keys: 'M, right-click' },
 ];
-const points = new TestPoints(el('points'), effect.roles, backgroundMenu);
+const points = new TestPoints(el('points'), effect.roles, (x, y) => { Object.assign(menuAt, { x, y }); return backgroundMenu(); });
 
 addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement).matches('input:not([type=range])')) return;
   if (e.key === 'Escape') closeMenu();
-  else if (e.key === 'm') { if (!closeMenu()) openMenu(innerWidth / 2 - 130, innerHeight / 4, backgroundMenu()); }
+  else if (e.key === 'm') { if (!closeMenu()) { Object.assign(menuAt, { x: innerWidth / 2 - 130, y: innerHeight / 8 }); openMenu(menuAt.x, menuAt.y, backgroundMenu()); } }
   else if (e.key === 'a') playFile();
   else if (e.key === 's') playLive();
   else if (e.key === 'b') playMadeUp();
@@ -150,7 +166,8 @@ addEventListener('keydown', e => {
   else if (e.key === 'd') setDemo(!demo);
   else if (e.key === 'f') fullScreen();
   else if (e.key === 'Backspace') points.clear();
-  else if (/^\d$/.test(e.key)) { const chosen = EFFECTS[+e.key - 1]; if (chosen) use(chosen.name); }   // a number with no effect does nothing
+  else if (e.key === '0') turnSet();
+  else if (/^[1-9]$/.test(e.key)) { const chosen = inSet(EFFECTS, set)[+e.key - 1]; if (chosen) use(chosen.item.name); }   // a number with no effect does nothing
   else calibrate(e.key);
 });
 
@@ -202,7 +219,7 @@ right-click   remove it, or       d  demo objects
 right-click   menu (or m)         f  full screen
  elsewhere                        backspace  remove all circles
 a  audio file    s  SuperConductor, live    b  made-up beat    space  pause
-${EFFECTS.map((e, i) => `${i + 1}  ${e.name}`).join('     ')}`;
+${setName()}:  ${inSet(EFFECTS, set).map(({ item, key }) => `${key} ${item.name}`).join('   ')}   0 next set`;
     }
     engine.render(t, dt, music.read(dt), objects.visible());
   };
