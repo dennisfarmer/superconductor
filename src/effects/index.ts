@@ -16,10 +16,11 @@ import { nightCity } from './night-city.ts';
 import { objectInk } from './object-ink.ts';
 import { reflections } from './reflections.ts';
 import { rhythmX } from './rhythm-x.ts';
+import { shiftingSilk } from './shifting-silk.ts';
 import { singingSand } from './singing-sand.ts';
 import { storm } from './storm.ts';
 
 export const EFFECTS: Effect[] = [
   momentum, aquarium, aquariumBright, singingSand, loom, constellations, ferrofluid, ink, nightCity,
-  garden, storm, mycelium, reflections, colorInk, deepInk, marbledSilk, objectInk, rhythmX,
+  garden, storm, mycelium, reflections, colorInk, deepInk, marbledSilk, objectInk, rhythmX, shiftingSilk,
 ];
