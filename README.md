@@ -11,19 +11,26 @@ npm install      # once
 npm run dev      # then open http://localhost:9110 in Safari or Chrome and press f for full screen
 ```
 
-Dennis uses Safari. The aquarium was checked in Safari 27's engine on 2026-12-22 (60 fps, right-click
-and Control-click work). The benchmarks and GPU budget were measured in Chrome. Open one copy at a
+Dennis uses Safari. Checked in Safari 27's engine on 2026-12-22 at 2400x1350, 60 fps: aquarium, singing sand,
+loom, ferrofluid and ink, with right-click and switching effects. The page reloads by itself when its code is
+edited, which stops the music. The benchmarks and GPU budget were measured in Chrome. Open one copy at a
 time: two compete for the GPU.
 
-Three effects so far, each with a picture and its sliders in [docs/pages.md](docs/pages.md):
-**1** momentum, **2** aquarium (dark pond from above), **3** aquarium bright (from the side).
+Eight effects, each with pictures, what the music does in it, and its sliders in [docs/pages.md](docs/pages.md):
+**1** momentum, **2** aquarium, **3** aquarium bright, **4** singing sand, **5** loom, **6** constellations,
+**7** ferrofluid, **8** ink.
+
+**Music:** press **s** for the local SuperConductor (start it with `make server` in `superconductor_server`; a
+panel sets prompts, temperature and tempo), **a** for the test song or drop any audio file on the page, **b** for a
+silent made-up beat, **space** to pause. The server has one player at a time, so the Tracking page's sound and the
+Playback app have to be off. The test song is `reference/audio/test.m4a`, which git ignores.
 
 | Input | Does |
 |---|---|
 | Click / drag / scroll | Add a **circle** (a stand-in for a tracked object) / move it / resize it |
 | Right-click a circle | Remove it, or change what it **acts as** (food, predator, push, pull ...) |
 | Right-click elsewhere, Control-click, or `m` | Menu: everything, with its shortcut key |
-| `1` `2` `3` | Choose the effect |
+| `1` to `8` | Choose the effect; the music keeps playing |
 | `t` / `r` | Hide the text / the circles (they still work) |
 | `p` / `d` | Sliders / two objects that move by themselves |
 | `c` | Match the camera to the screen (below) |
@@ -161,8 +168,7 @@ Tracked objects always take an effect's first role for now. Only test circles ca
 ## The framework
 
 Every effect is one file on shared code: [docs/framework.md](docs/framework.md) explains it, how to add
-an effect, and what has been learned so far. **Read it before writing an effect.** Next: the real
-music signals (OSC bridge), then grid sand.
+an effect, and what has been learned so far. **Read it before writing an effect.**
 
 ## Design
 
@@ -181,9 +187,8 @@ These decisions come from the measurements in `bench/README.md`.
 | **Colliding grains are for small counts**, about 16k | Deep piles of 64k and more collapsed in the first solver |
 | **Physics uses a fixed time step** with small substeps | [Small Steps in Physics Simulation](https://diglib.eg.org/handle/10.1145/3309486-3340247) |
 
-**Audio:** the SuperConductor Playback app plays the music and sends its measurements as OSC. A
-small bridge passes them to the page over a WebSocket, because browsers can't receive OSC. The
-music keeps playing while visuals reload.
+**Audio:** this page plays the live music itself, so it can tell kick, snare, hi-hat and single notes apart. An
+earlier plan used the Playback app and its OSC messages; those carry loudness, bands, hits and tempo only.
 
 **Running unattended:** start on boot, full screen, reconnect when the server drops, and an idle
 scene when no music is playing.

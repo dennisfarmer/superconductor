@@ -150,7 +150,7 @@ addEventListener('keydown', e => {
   else if (e.key === 'd') setDemo(!demo);
   else if (e.key === 'f') fullScreen();
   else if (e.key === 'Backspace') points.clear();
-  else if (EFFECTS[+e.key - 1]) use(EFFECTS[+e.key - 1].name);
+  else if (/^\d$/.test(e.key)) { const chosen = EFFECTS[+e.key - 1]; if (chosen) use(chosen.name); }   // a number with no effect does nothing
   else calibrate(e.key);
 });
 

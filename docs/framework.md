@@ -16,6 +16,7 @@ sliders ─────────► P ─────────────
 | `effect.ts` | What an effect has to provide. Start here |
 | `engine.ts` | The frame: 120 Hz steps, glow, final picture, GPU timing |
 | `particles.ts` | Particle effects, and the dust inside scenes |
+| `fluid.ts` | Fluid effects: velocity on 480x270, colour on 1280x720 |
 | `scene.ts` | Painted scenes: simulated things, background, layers of shapes |
 | `world.wgsl.ts` | `W`: size, time, music and objects, as every shader sees them |
 | `forces.wgsl.ts` | `flow`, `objectForce`, `shockwave` |
@@ -43,13 +44,16 @@ the local server) and a made-up beat. `analysis.ts` does the listening and has t
 
 Give each musical thing its own visible thing. If everything follows loudness, nothing looks in sync.
 
-## Two kinds of effect
+## Three kinds of effect
 
 - **`particles`**: `force` and `color`, up to millions of points. Example: `momentum`.
 - **`scene`**: up to a few hundred things that know about each other (`state` and `step`), a `background`, and
   `layers` drawn back to front. Optional `dust` adds particles that can read `state[i]`. Example: `aquarium`.
 
-Not built yet: grid sand and fluids, which need a third kind that keeps a grid.
+- **`fluid`**: moving water with colour in it. `stir` pushes it, `drip` adds colour (`.a` adds water, which pushes
+  outward), `look` paints it. Could also make smoke, fire or lava. Example: `ink`.
+
+Not built yet: falling sand that piles up on a grid.
 
 ## Adding an effect
 
@@ -67,6 +71,8 @@ Not built yet: grid sand and fluids, which need a third kind that keeps a grid.
 
 **WGSL**
 - `from`, `final`, `target`, `move` and many other ordinary words are reserved. The error points at the name.
+- `throw` is reserved too, so it can't be a slider name. A scene's own `step(i)` hides WGSL's `step()` in its `state`
+  code (the error talks about a cyclic dependency): use `select`.
 - When a shader is wrong the page prints an error every frame. Only the first one matters.
 - Bind group layouts are written out (`effectLayout`). Automatic ones drop any buffer a shader doesn't use,
   and then nothing binds.
@@ -93,6 +99,9 @@ Not built yet: grid sand and fluids, which need a third kind that keeps a grid.
   the TV. Two causes were found and fixed (text over the picture blocked it, and a Control-click also added a
   circle), but which one he hit isn't known.
 - Give every menu item its key (`keys`), so nobody has to remember them.
+
+- An outward push on dust at every kick slowly empties the middle. Push out, then back.
+- Radial pushes do nothing in a fluid, because it can't be squeezed. Add water instead (`drip().a`).
 
 **Performance**
 - Aim for 4 ms and stay under 6 (README, Target hardware). Memory traffic is the limit, not maths.

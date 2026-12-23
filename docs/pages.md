@@ -1,7 +1,7 @@
 # Every page
 
 Pictures are from headless Chrome at 4K. GPU times are single readings on the MacBook Pro (M3 Pro)
-with made-up music, and vary by about 1 ms from run to run. None has been timed on the Mac mini.
+and vary by 1 ms or more from run to run. The first three were taken with made-up music, the rest with a test song. None has been timed on the Mac mini.
 
 ## Effects: `npm run dev`, then http://localhost:9110
 
@@ -54,6 +54,123 @@ green plants. Same roles as the pond. Its background is too bright for the glass
 (README, Visual reference). About 3-4 ms.
 
 Sliders: `speed`, `schooling`, `curiosity`, `fear`, `sunlight`, `swooshes`, `gloss`, `water` brightness.
+
+### 4. singing sand (`src/effects/singing-sand.ts`)
+
+![singing sand](images/singing-sand.jpg)
+![singing sand, one circle per role](images/singing-sand-roles.jpg)
+
+700,000 grains on a vibrating plate settle on the lines that stand still. The notes that sound decide the figure.
+
+| Music | What you see |
+|---|---|
+| Notes and chords | The figure; the sand flows to new lines when they change |
+| Kick | Some grains fly up and fall back |
+| Snare | A white crack runs out |
+| Hi-hat | Single grains glint |
+| Loudness | How much loose sand trembles |
+
+| Acts as | Effect |
+|---|---|
+| finger | Holds the plate still: rings form round it and lines bend to it |
+| shaker | Shakes the sand into a trembling bank |
+| magnet | Pulls the sand into spokes |
+
+Sliders: `settle`, `width`, `detail`, `purity` how much the strongest notes dominate, `creep`, `shake`, `toss` kick, `crack` snare, `sparkle` hats, `brightness`.
+
+### 5. loom (`src/effects/loom.ts`)
+
+![loom](images/loom.jpg)
+![loom, one circle per role](images/loom-roles.jpg)
+
+48 strings, one per semitone, low notes at the bottom. Made for the glass: thin horizontal lines on black.
+
+| Music | What you see |
+|---|---|
+| A note starts | Its string is plucked, lights up in its colour and rings out |
+| Chord | The same notes glow faintly in every octave |
+| Kick | A warm wave runs along the low strings |
+| Snare | A white cross-thread shoots down |
+| Hi-hat | Star glints on the strings |
+| Beat | A faint shuttle crosses |
+
+| Acts as | Effect |
+|---|---|
+| pluck | Dragged across strings, it plucks them; faster is harder |
+| mute | Silences the strings it touches |
+| peg | A wider bend that holds strings still |
+
+Sliders: `swing`, `speed`, `ring` seconds, `light`, `threads` resting strings, `kick`, `snare`, `hats`, `shuttle`, `dust`, `throwing`.
+
+### 6. constellations (`src/effects/constellations.ts`)
+
+![constellations](images/constellations.jpg)
+![constellations, one circle per role](images/constellations-roles.jpg)
+
+288 stars, six per note, over a slow galaxy. Notes light stars and lines join the ones that sound together or in turn.
+
+| Music | What you see |
+|---|---|
+| A note starts | One of its stars flares |
+| Chords, melodies | Lines grow from star to star and fade over seconds |
+| Kick | A ripple through stars and dust |
+| Snare | A shooting star |
+| Hi-hat | Tiny stars twinkle |
+| Loudness over time, bar | The galaxy brightens; its arms turn |
+
+| Acts as | Effect |
+|---|---|
+| gravity | Stars and dust orbit it, lines bend round it |
+| sun | Nearby stars stay lit and connect to it |
+| void | A dark hole with a bright ring |
+
+Sliders: `trace` how long lines last (lower it if busy music looks crowded), `fade`, `spacing`, `stars`, `lines`, `spikes`, `dust`, `turn`, `drift`, `ripple`, `gather`.
+
+### 7. ferrofluid (`src/effects/ferrofluid.ts`)
+
+![ferrofluid](images/ferrofluid.jpg)
+![ferrofluid, one circle per role](images/ferrofluid-roles.jpg)
+
+A black mirror of liquid, seen only through the lights it reflects. Magnets raise it into spikes.
+
+| Music | What you see |
+|---|---|
+| 16 bands | Heights of the rings of spikes, bass in the middle |
+| Kick | The spikes jump |
+| Snare | A ring runs over the surface and bends the reflections |
+| Hi-hat | Glints on the tips |
+| Notes | Colours of the reflected lights |
+| Quiet | The spikes melt |
+
+| Acts as | Effect |
+|---|---|
+| magnet | Its own dome of spikes |
+| repel | A clean hole with a bright rim |
+| stir | A vortex |
+
+Sliders: `height`, `spacing`, `reach`, `lean`, `kick`, `ripple`, `waves`, `swirl`, `lights`, `colour`, `glints`.
+
+### 8. ink (`src/effects/ink.ts`)
+
+![ink](images/ink.jpg)
+![ink, one circle per role](images/ink-roles.jpg)
+
+Glowing ink in black water, a real fluid. Each part of the music drips its own colour.
+
+| Music | What you see |
+|---|---|
+| Kick | A red ring that breaks into fingers |
+| Snare | Three blue jets that curl into mushrooms |
+| Hi-hat | Small gold darts |
+| Melody | A thin stream per note: colour by note, place by pitch |
+| Bass | Slowly turns the whole pool |
+| Quiet | It settles and fades |
+
+| Acts as | Effect |
+|---|---|
+| kick, snare, hats, melody | The object drips that part of the music. All are solid and drag the water |
+
+Sliders: `fade`, `curl`, `burst` kick, `jets` snare and hats, `stream` melody, `swirl` bass, `line` thickness, `brightness`.
 
 ## Test patterns: `test_patterns/glass_depth.html`
 
