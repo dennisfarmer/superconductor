@@ -8,6 +8,8 @@
   #hud, #panel, #guide { position: fixed; color: #aaa; font: 14px ui-monospace, monospace; white-space: pre; }
   #hud { left: 16px; top: 16px; pointer-events: none; }
   #panel { right: 16px; top: 16px; display: grid; gap: 6px; }
+  #panel button { padding: 6px; border: 0; border-radius: 6px; background: #ffffff1c; color: #eee; font: inherit; }
+  #panel button:disabled { color: #777; }
   #panel label { display: grid; grid-template-columns: 110px 180px 50px; align-items: center; }
   #guide { inset: 0; display: grid; place-items: center; text-align: center; font-size: 28px; pointer-events: none; }
   #points { position: fixed; inset: 0; }

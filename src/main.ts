@@ -75,15 +75,23 @@ if (options.get('music') === 'file') playFile();
 if (options.get('music') === 'live') playLive();
 
 // ---- sliders
+/** Every slider as the effects define it, noted before anything moves. */
+const DEFAULTS = new Map(EFFECTS.flatMap(e => Object.values(e.params)).map(p => [p, p.value]));
+
 function drawSliders() {
-  panel.replaceChildren(...Object.entries(effect.params).map(([name, p]) => {
+  const params = Object.entries(effect.params), reset = document.createElement('button');
+  const changed = () => { reset.disabled = params.every(([, p]) => p.value === DEFAULTS.get(p)); };
+  reset.textContent = 'reset to defaults';
+  reset.onclick = () => { for (const [, p] of params) p.value = DEFAULTS.get(p)!; drawSliders(); };
+  panel.replaceChildren(...params.map(([name, p]) => {
     const row = document.createElement('label'), slider = document.createElement('input'), value = document.createElement('span');
     Object.assign(slider, { type: 'range', min: p.min, max: p.max, step: (p.max - p.min) / 200, value: p.value });
-    value.textContent = String(p.value);
-    slider.oninput = () => { p.value = +slider.value; value.textContent = String(+p.value.toPrecision(3)); };
+    value.textContent = String(+p.value.toPrecision(3));
+    slider.oninput = () => { p.value = +slider.value; value.textContent = String(+p.value.toPrecision(3)); changed(); };
     row.append(name, slider, value);
     return row;
-  }));
+  }), reset);
+  changed();
 }
 drawSliders();
 

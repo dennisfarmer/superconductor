@@ -34,7 +34,7 @@ Playback app have to be off. The test song is `reference/audio/test.m4a`, which 
 | `1` to `9` | Choose an effect from the current set of nine; the music keeps playing |
 | `0` | Next set, and back to the first after the last |
 | `t` / `r` | Hide the text / the circles (they still work) |
-| `p` / `d` | Sliders / two objects that move by themselves |
+| `p` / `d` | Sliders, with a button to reset them / two objects that move by themselves |
 | `c` | Match the camera to the screen (below) |
 | `f` / backspace | Full screen / remove all circles |
 
