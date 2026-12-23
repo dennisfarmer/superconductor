@@ -1,0 +1,199 @@
+/** Sand on a vibrating plate (a Chladni plate), from above. It gathers on the lines where the plate
+ *  stands still. Every pitch class has its own vibration, so a chord draws a figure and the next
+ *  chord redraws it. Kicks throw the sand up, snares crack the plate, hats glint. */
+import type { ParticleEffect } from '../core/effect.ts';
+
+export const singingSand: ParticleEffect = {
+  kind: 'particles',
+  name: 'singing sand',
+  roles: ['finger', 'shaker', 'magnet'],
+  count: 700_000,
+  params: {
+    settle: { value: 7, min: 1, max: 25 },        // how fast sand finds the lines, per second
+    width: { value: 9, min: 2, max: 40 },         // of the lines, TV pixels
+    detail: { value: 1, min: 0.5, max: 2 },       // more, closer lines
+    purity: { value: 3, min: 1, max: 8 },         // high: only the strongest notes shape the plate
+    creep: { value: 420, min: 0, max: 1500 },     // along the lines
+    shake: { value: 600, min: 0, max: 4000 },
+    toss: { value: 130, min: 0, max: 400 },      // kick, TV pixels
+    crack: { value: 1, min: 0, max: 3 },          // snare
+    sparkle: { value: 1, min: 0, max: 4 },        // hats
+    brightness: { value: 0.03, min: 0.005, max: 0.15 },
+  },
+  wgsl: /* wgsl */ `
+const PI = 3.14159265;
+const MIDDLE = vec2f(1920., 1080.);
+const CRACK_TIME = .5;
+
+// one vibration per pitch class, C to B: waves across and down, for two waves that ring together.
+// all are even, as on a plate shaken at its centre, so every sum of them is symmetric
+const MODES = array<vec4f, 12>(
+  vec4f(4., 1., 2., 2.), vec4f(5., 1., 0., 3.), vec4f(4., 2., 1., 3.), vec4f(6., 1., 3., 3.),
+  vec4f(5., 2., 2., 3.), vec4f(6., 2., 0., 4.), vec4f(7., 1., 2., 4.), vec4f(7., 2., 4., 4.),
+  vec4f(8., 1., 6., 3.), vec4f(8., 2., 1., 5.), vec4f(9., 1., 5., 4.), vec4f(9., 2., 4., 5.));
+
+fn turn(a: f32) -> vec2f { return vec2f(cos(a), sin(a)); }
+
+// how far the plate moves here (x) and its slope per TV pixel (yz)
+fn plate(p: vec2f) -> vec3f {
+  let unit = PI * P.detail / MIDDLE;
+  let q = (p - MIDDLE) * unit;
+  var top = 0.;
+  for (var i = 0u; i < 12u; i++) { top = max(top, harmony(i)); }
+  let silent = 1. - smoothstep(.02, .15, top);
+  var sum = vec3f(0.);
+  var power = 0.;
+  for (var i = 0u; i < 12u; i++) {
+    var w = max(0., pow(harmony(i) / max(top, .02), P.purity) - .03) * (1. - silent);
+    if (i == 8u) { w += silent; }      // something to show when nothing sounds
+    if (w <= 0.) { continue; }
+    let m = MODES[i];
+    let c = cos(m * q.xyxy);
+    let s = sin(m * q.xyxy) * m;
+    let sign = select(-1., 1., (i & 1u) == 0u);
+    sum += w * vec3f(c.x * c.y + sign * c.z * c.w,
+                     -(s.x * c.y + sign * s.z * c.w) * unit.x,
+                     -(c.x * s.y + sign * c.z * s.w) * unit.y);
+    power += w * w;
+  }
+  sum /= sqrt(max(power, 1e-4));
+
+  // a finger holds the plate still: a line runs round it and the others bend to it
+  for (var k = 0u; k < W.objectCount; k++) {
+    let o = W.objects[k];
+    if (o.role != 0u) { continue; }
+    let d = p - o.pos;
+    let r = max(length(d), 1.);
+    let reach = o.radius * 1.6 + 120.;
+    let x = max(r - o.radius * 1.15, 0.) / reach;
+    let hold = o.presence * exp(-x * x);
+    let wave = PI / 110.;
+    let a = (r - o.radius * 1.15) * wave;
+    let slope = d / r * (hold * cos(a) * wave - (sin(a) - sum.x) * hold * 2. * x / reach);
+    sum = vec3f(mix(sum.x, sin(a), hold), sum.yz * (1. - hold) + slope);
+  }
+  return sum;
+}
+
+// where each grain lies across its line: most near the middle
+fn place(i: u32) -> f32 { return (rand(i * 3u + 1u) + rand(i * 3u + 2u) + rand(i * 3u + 3u) - 1.5) * P.width; }
+
+// a thrown grain: how high it is, 0-1, and how fast it rises
+fn hop(i: u32) -> vec2f {
+  if (rand(i + 77u) > .06) { return vec2f(0.); }
+  let time = .2 + .28 * rand(i + 5u);
+  let x = W.kickAge / time;
+  if (x >= 1.) { return vec2f(0.); }
+  let strength = W.kick * exp(6. * W.kickAge);   // as it was when it struck
+  return strength * vec2f(4. * x * (1. - x), 4. * (1. - 2. * x) / time);
+}
+
+// a jagged crack that runs out from one point, somewhere else for each snare.
+// xy: the way across it, z: distance to it, w: strength
+fn crack(p: vec2f) -> vec4f {
+  var best = vec4f(0., 0., 1e4, 0.);
+  if (W.snareAge > CRACK_TIME) { return best; }
+  let n = u32(max(0., floor(W.beats - W.snareAge * 2. + .25)));   // stays the same while it runs
+  let start = MIDDLE + (vec2f(rand(n * 9u + 1u), rand(n * 9u + 2u)) - .5) * vec2f(1900., 900.);
+  let d = p - start;
+  let fade = 1. - W.snareAge / CRACK_TIME;
+  for (var k = 0u; k < 3u; k++) {
+    let along = turn((f32(k) + .7 * rand(n * 9u + 3u + k)) * 2.1 + rand(n * 9u + 7u) * 6.3);
+    let across = vec2f(-along.y, along.x);
+    let s = dot(d, along);
+    if (s < 0. || s > W.snareAge * 9000.) { continue; }
+    let j = s / 130.;
+    let seed = n * 97u + k * 1013u + u32(j);
+    let ends = (vec2f(rand(seed), rand(seed + 1u)) - .5) * 130. * min(1., j);
+    let x = dot(d, across) - mix(ends.x, ends.y, fract(j));
+    if (abs(x) < abs(best.z)) { best = vec4f(across, x, fade); }
+  }
+  return best;
+}
+
+fn force(p: vec2f, v: vec2f, i: u32) -> vec2f {
+  let u = plate(p);
+  let slope = max(length(u.yz), .0012);
+  let side = u.yz / slope;
+  let off = u.x / slope - place(i);
+  let pace = P.settle * (.5 + rand(i + 11u));
+  var go = -side * clamp(off * pace, -1100., 1100.);
+  // grains also creep along their line, which keeps it evenly covered
+  go += vec2f(-side.y, side.x) * (rand(i + 13u) - .5) * P.creep;
+
+  // the plate shakes grains that are off the lines, more when it is loud
+  let any = turn(rand(i * 13u + W.step * 6007u) * 6.2832);
+  var jitter = P.shake * (.06 + W.level) * (min(abs(u.x), 1.) + .06);
+
+  let cut = crack(p);
+  let near = cut.w * exp(-abs(cut.z) / 110.) * P.crack;
+  let edge = sign(cut.z) * (10. + 16. * rand(i + 19u)) - cut.z;
+  go = mix(go, cut.xy * edge * 22., min(near * 1.6, 1.));
+
+  for (var k = 0u; k < W.objectCount; k++) {
+    let o = W.objects[k];
+    let d = p - o.pos;
+    let r = max(length(d), 1.);
+    let n = d / r;
+    let edge = r / max(o.radius, 1.);
+    let touch = o.presence * (1. - smoothstep(.85, 1.2, edge));
+    if (o.role == 1u) {
+      // sand is shaken out to a trembling, scalloped bank, which jumps with the bass
+      let shaken = o.presence * (1. - smoothstep(2.6, 3.4, edge));
+      let scallop = cos(atan2(d.y, d.x) * 11.) * sin(W.time * 2.5);
+      let want = o.radius * (1.7 + .3 * pow(rand(i + 23u), 3.) + (.5 + .35 * scallop) * W.bass);
+      go = mix(go, n * clamp((want - r) * 8., -500., 1100.), shaken);
+      jitter = mix(jitter, 200. + 900. * W.level, shaken);
+    } else if (o.role == 2u) {
+      // grains line up in spokes, like iron filings
+      let pull = o.presence * (1. - smoothstep(3., 5.5, edge));
+      let spokes = 32.;
+      let a = atan2(d.y, d.x) * spokes;
+      let spoke = u32(round(a / (2. * PI)) + spokes) % u32(spokes);
+      let want = o.radius * (1.12 + (.6 + 2.2 * rand(spoke + 5u)) * pow(rand(i + 23u), 1.8));
+      go = mix(go, n * clamp((want - r) * 5., -900., 900.) - vec2f(-n.y, n.x) * sin(a) * r / spokes * 7., pull);
+      jitter *= 1. - .8 * pull;
+    } else {
+      go += n * 700. * touch;
+    }
+    go += o.vel * .8 * touch;
+  }
+
+  // thrown up, towards the people looking down: grains spread from the middle and fall back
+  let h = hop(i);
+  var out = turn(rand(i + 31u) * 6.2832) * rand(i + 37u);
+  let rim = min(min(p.x, W.size.x - p.x), min(p.y, W.size.y - p.y));
+  out += (p - MIDDLE) / 1920. * smoothstep(0., 300., rim);
+  go = go * (1. - min(h.x * 1.5, .9)) + out * P.toss * h.y;
+  return (go + any * jitter - v) * 60.;
+}
+
+fn color(p: vec2f, v: vec2f, i: u32) -> vec3f {
+  let u = plate(p);
+  let slope = max(length(u.yz), .0012);
+  // each line is a small ridge, lit from the top left
+  let lit = dot(u.yz / slope, normalize(vec2f(-.5, -.85))) * clamp(u.x / slope / P.width * 1.6, -1., 1.);
+  var c = mix(vec3f(.62, .20, .045), vec3f(1., .60, .21), smoothstep(-.8, .3, lit));
+  c = mix(c, vec3f(1., .88, .68), smoothstep(.1, 1., lit) * (.45 + .55 * W.brightness));
+  c *= .5 + rand(i + 41u);
+  // grains on their way are dim copper, so the lines stand out
+  let stray = smoothstep(1., 5., abs(u.x) / slope / P.width);
+  c = mix(c, vec3f(.42, .13, .035), stray);
+  c = mix(c, vec3f(1., .62, .26) * 6., min(hop(i).x, 1.));
+
+  for (var k = 0u; k < W.objectCount; k++) {
+    let o = W.objects[k];
+    if (o.role != 1u) { continue; }
+    let bank = o.presence * (1. - smoothstep(2.6, 3.4, distance(p, o.pos) / max(o.radius, 1.)));
+    c = mix(c, vec3f(1., .52, .18) * (.3 + 1.1 * rand(i + 41u)), bank);
+  }
+
+  let cut = crack(p);
+  c = mix(c, vec3f(.72, .87, 1.) * 4., min(1., cut.w * exp(-abs(cut.z) / 18.) * P.crack));
+
+  // hats: a few grains at a time catch the light
+  if ((hash(i * 7u + u32(W.time * 20.) * 7919u) & 255u) == 0u) { c += vec3f(1., .97, .9) * 60. * W.hat * P.sparkle; }
+  // with fewer grains running, each is brighter
+  return c * P.brightness * min(700000. / f32(W.particleCount), 3.);
+}`,
+};
