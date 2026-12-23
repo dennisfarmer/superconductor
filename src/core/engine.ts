@@ -10,7 +10,7 @@ import { Particles } from './particles.ts';
 import { Scene } from './scene.ts';
 import type { Signals } from '../music/signals.ts';
 import { Trails } from './trails.ts';
-import { AT, WORLD, WORLD_BYTES } from './world.wgsl.ts';
+import { AT, WORLD, WORLD_BYTES, WORLD_WGSL } from './world.wgsl.ts';
 
 const STEP = 1 / 120;
 const MAX_STEPS = 4;          // after a stall, drop time rather than fall further behind
@@ -28,6 +28,8 @@ export class Engine {
   /** Colours for LEDs round the table. Only kept up to date while `ledsOn`. */
   readonly leds: Leds;
   ledsOn = false;
+  /** Turns `effect.inside` off, to compare. */
+  insideOn = true;
   private device: GPUDevice;
   private context: GPUCanvasContext;
   private shared: Shared;
@@ -90,12 +92,37 @@ export class Engine {
   return textureSampleLevel(t, s, uv, 0.) * .5 + r * .75;
 }`, LIGHT);
     this.showPipe = pass('show', `${SAMPLED} @group(0) @binding(2) var glow: texture_2d<f32>;
-@group(0) @binding(3) var<uniform> size: vec4f;   // canvas width and height, glow strength, saturation
+struct Show { size: vec4f, inside: vec4f }   // canvas width and height, glow strength, saturation; radius times, plus, on
+@group(0) @binding(3) var<uniform> S: Show;
+${WORLD_WGSL}
+@group(0) @binding(4) var<uniform> W: World;
+fn seen(p: vec2f) -> vec3f { let uv = p / W.size; return textureSampleLevel(t, s, uv, 0.).rgb + textureSampleLevel(glow, s, uv, 0.).rgb * S.size.z; }
+// the inside of an object: at the rim the picture folds inwards, so both sides match there; towards the
+// middle it gives way to a piece of the picture from close by, a little larger and calmer
+fn filled(p: vec2f, middle: vec2f, r: f32) -> vec3f {
+  let d = p - middle; let x = length(d) / r;
+  let fold = seen(middle + d / max(x, .001) * (2. - x));
+  // an uneven, slowly changing outline, so it never looks cut out with a circle
+  let round = atan2(d.y, d.x); let t_ = W.time * .3 + middle.y;
+  let deep = smoothstep(.98, .2, x * (1.22 + .24 * sin(round * 3. + t_) + .16 * sin(round * 5. - t_ * 1.3)));
+  let a = W.time * .05 + middle.x;
+  let near = seen(middle + vec2f(cos(a), sin(a) * .8) * r * 2. + d * .8);
+  // where both have light, neither is laid over the other: the stronger one wins softly
+  let f = dot(fold, vec3f(.4)) * (1. - deep) * (1. - deep); let n = dot(near, vec3f(.4)) * deep * deep;
+  let part = n / (f + n + .0002);
+  return mix(fold * (1. - deep * .75), near * (.25 + .65 * deep), smoothstep(.3, .7, mix(deep, part, .6)));
+}
 @fragment fn fs(@builtin(position) c: vec4f) -> @location(0) vec4f {
-  let uv = c.xy / size.xy;
-  let x = textureSampleLevel(t, s, uv, 0.).rgb + textureSampleLevel(glow, s, uv, 0.).rgb * size.z;
+  let p = c.xy / S.size.xy * W.size;
+  var x = seen(p);
+  if (S.inside.z > 0.) {
+    for (var k = 0u; k < W.objectCount; k++) {
+      let o = W.objects[k]; let r = o.radius * S.inside.x + S.inside.y;
+      if (distance(p, o.pos) < r) { x = mix(x, filled(p, o.pos, r), o.presence); }
+    }
+  }
   let soft = 1. - exp(-x);   // rolls off bright light, which also pales it, so colour is put back after
-  let mapped = clamp(mix(vec3f(dot(soft, vec3f(.2126, .7152, .0722))), soft, size.w), vec3f(0.), vec3f(1.));
+  let mapped = clamp(mix(vec3f(dot(soft, vec3f(.2126, .7152, .0722))), soft, S.size.w), vec3f(0.), vec3f(1.));
   let n = fract(sin(dot(c.xy, vec2f(12.9898, 78.233))) * 43758.5453) - .5;   // hides banding in the dark
   return vec4f(pow(mapped, vec3f(1. / 2.2)) + n / 255., 1.);
 }`, format);
@@ -134,7 +161,7 @@ export class Engine {
     const { device, sampler } = this, { w: cw, h: ch } = this.canvasSize;
     const w = Math.max(64, Math.round(cw * this.scale)), h = Math.max(64, Math.round(ch * this.scale));
     this.sim.resize(w, h);
-    const size = device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    const size = device.createBuffer({ size: 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     device.queue.writeBuffer(size, 0, new Float32Array([cw, ch, ...(this.effect.kind === 'particles' ? [0.35, 1] : [this.effect.look.glow, this.effect.look.saturation])]));
     const level = (k: number) => lightTexture(device, w >> k, h >> k);
     const levels = Array.from({ length: GLOW_LEVELS }, (_, i) => i + 1);
@@ -142,7 +169,7 @@ export class Engine {
     const of = (pipe: GPURenderPipeline, ...parts: Parameters<typeof bind> extends [unknown, unknown, ...infer R] ? R : never) => bind(device, pipe.getBindGroupLayout(0), ...parts);
     const sides = this.sim.outputs.map(picture => ({
       first: of(this.downPipe, picture, sampler),
-      show: of(this.showPipe, picture, sampler, up[0], size),
+      show: of(this.showPipe, picture, sampler, up[0], size, this.shared.world),
     }));
     return { size, sides, leds: this.leds.bindTo(down[2]), textures: [...down, ...up], down: down.map(t => t.createView()), up: up.map(t => t.createView()),
       downBinds: down.slice(0, -1).map(t => of(this.downPipe, t, sampler)),
@@ -172,6 +199,8 @@ export class Engine {
     device.queue.writeBuffer(this.shared.world, 0, this.worldData);
     device.queue.writeBuffer(this.shared.params, 0, new Float32Array(Object.values(this.effect.params).map(p => p.value)));
 
+    const fill = this.effect.inside;
+    device.queue.writeBuffer(view.size, 16, new Float32Array([fill?.times ?? 0, fill?.add ?? 0, fill && this.insideOn ? 1 : 0, 0]));
     const e = device.createCommandEncoder(), slot = this.timing?.free.pop(), querySet = this.timing?.set;
     sim.clear(e);
     const c = e.beginComputePass(slot ? { timestampWrites: { querySet: querySet!, beginningOfPassWriteIndex: 0 } } : undefined);

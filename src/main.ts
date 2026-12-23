@@ -209,6 +209,9 @@ function demoObjects(t: number): Sighting[] {
 }
 
 let current: Engine | null = null, starts = 0;
+/** For comparing pictures in tests: `debug.freeze()` holds one moment still. */
+let frozen = 0;
+if (import.meta.env.DEV) Object.assign(window, { debug: { freeze: () => { frozen = frozen ? 0 : performance.now(); }, engine: () => current } });
 async function start() {
   const turn = ++starts, engine = await Engine.create(canvas, effect);
   if (turn !== starts) { engine.destroy(); return; }          // another effect was chosen meanwhile
@@ -224,6 +227,7 @@ async function start() {
   const frame = (now: number) => {
     if (current !== engine) return;
     requestAnimationFrame(frame);
+    if (frozen) { now = frozen; last = now; }
     const dt = Math.min(0.1, (now - last) / 1000), t = now / 1000;
     last = now;
     if (dt > 0) fps += (1 / dt - fps) * 0.05;

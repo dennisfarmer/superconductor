@@ -17,6 +17,9 @@ type Common = {
   /** What an object can act as. An object's `role` in WGSL is its place in this list; the first
    *  is the default. */
   roles: string[];
+  /** Fills the inside of objects with the picture round them, in the final step only, so nothing moves
+   *  differently. The radius it fills: `times` the object's own, plus `add` TV pixels. */
+  inside?: { times: number; add: number };
 };
 
 /** Up to millions of points of light with momentum, leaving trails. */

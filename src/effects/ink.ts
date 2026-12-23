@@ -7,6 +7,7 @@ export const ink: FluidEffect = {
   kind: 'fluid',
   name: 'ink',
   roles: ['kick', 'snare', 'hats', 'melody'],
+  inside: { times: 1, add: 12 },
   look: { glow: 0.3, saturation: 1.35 },
   params: {
     fade: { value: 0.5, min: 0.05, max: 2,
