@@ -1,5 +1,6 @@
-/** Every effect, in pages of up to eight that belong together: keys 1 to 8, 0 for the next page, 9 for all of
- *  them at once. docs/pages.md describes each; `make thumbnails` takes the pictures for the overview. */
+/** Every effect, in collections that belong together. A collection can hold any number; past eight it gets more
+ *  pages. Keys 1 to 8 choose, 0 is the next page, 9 shows all. docs/pages.md describes each effect, and
+ *  `make thumbnails` takes the pictures for the overview. */
 import type { Effect } from '../core/effect.ts';
 import type { Page } from '../core/sets.ts';
 import { aquariumBright } from './aquarium-bright.ts';

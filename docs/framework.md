@@ -58,8 +58,8 @@ Not built yet: falling sand that piles up on a grid.
 
 ## Adding an effect
 
-1. Copy the closest example, rename it, and add it to the page it belongs to in `src/effects/index.ts` (at most eight
-   on a page). `make thumbnails NAME="its name"` takes its picture for the overview.
+1. Copy the closest example, rename it, and add it to the page it belongs to in `src/effects/index.ts` (more than
+   eight make another page). `make thumbnails NAME="its name"` takes its picture for the overview.
 2. List its `roles` (what an object can act as; the first is the default). In WGSL, `o.role` is the place in
    that list. The menu shows them by itself.
 3. Put anything worth tuning in `params`. Each gets a slider and is `P.name` in WGSL. `from` names what drives it (a

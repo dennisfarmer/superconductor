@@ -6,13 +6,21 @@
 // Add &music=file to hear reference/audio/test.m4a (muted), or &music=live for the local server.
 // The last argument places test circles (role: place in the effect's `roles`).
 import { spawn } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 
 const [url, out, seconds = '8', circles] = process.argv.slice(2);
 if (!url || !out) { console.error('usage: node tools/screenshot.mjs URL OUT.png [SECONDS] [CIRCLES]'); process.exit(2); }
+const profile = mkdtempSync(`${tmpdir()}/shot-`);
 const chrome = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-  ['--headless=new', '--no-first-run', '--autoplay-policy=no-user-gesture-required', '--mute-audio', `--user-data-dir=${mkdtempSync(`${tmpdir()}/shot-`)}`, '--remote-debugging-port=0', 'about:blank']);
+  ['--headless=new', '--no-first-run', '--autoplay-policy=no-user-gesture-required', '--mute-audio', `--user-data-dir=${profile}`, '--remote-debugging-port=0', 'about:blank']);
+// each profile is about 40 MB, and a forgotten Chrome keeps the GPU busy: always clean up, also when stopped
+const clean = async () => {
+  const gone = new Promise(done => { chrome.once('exit', done); setTimeout(done, 3000); });
+  chrome.kill(); await gone;
+  rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+};
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => void clean().then(() => process.exit(1)));
 let errors = 0;
 try {
   const port = await new Promise(done => { let s = ''; chrome.stderr.on('data', d => { s += d; const m = s.match(/127\.0\.0\.1:(\d+)\/devtools/); if (m) done(m[1]); }); });
@@ -37,5 +45,5 @@ try {
   await wait(+seconds * 1000);
   console.log((await run(`document.getElementById('hud')?.textContent ?? ''`)).split('\n').slice(0, 4).join('\n'));
   writeFileSync(out, Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
-} finally { chrome.kill(); }
+} finally { await clean(); }
 process.exit(errors ? 1 : 0);

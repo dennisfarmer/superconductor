@@ -1,6 +1,6 @@
 // node run.mjs: runs bench.html in headless Chrome and prints the results (macOS)
 import { spawn } from 'node:child_process';
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 const html = readFileSync(new URL('./bench.html', import.meta.url));
@@ -18,5 +18,9 @@ try {
   ws.send(JSON.stringify({ id: ++id, method: 'Runtime.enable' }));
   for (let t = 0; t < 180; t++) { await new Promise(r => setTimeout(r, 500)); const x = await ev('window.result && JSON.stringify(window.result)'); if (x) { const { out, ...info } = JSON.parse(x); console.log(info); for (const r of out) console.log(r.ms === undefined ? r.name : `${r.ms.toFixed(3).padStart(7)}  (${r.min}-${r.max})  ${r.name}`); ok = true; break; } }
   if (!ok) console.error('timed out; page says:', await ev('document.body.innerText'));
-} finally { c.kill(); srv.close(); }
+} finally {
+  const gone = new Promise(r => { c.once('exit', r); setTimeout(r, 3000); });
+  c.kill(); srv.close(); await gone;
+  rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+}
 process.exit(ok ? 0 : 1);

@@ -1,6 +1,6 @@
 // Takes the overview's pictures: node tools/thumbnails.mjs [URL] [NAME]. The page has to be running (macOS).
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readdirSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { EFFECTS } from '../src/effects/index.ts';
 import { thumbnail } from '../src/core/sets.ts';
@@ -14,4 +14,5 @@ for (const name of names) {
   execFileSync('sips', ['-s', 'format', 'jpeg', '-s', 'formatOptions', '78', '-Z', '640', shot, '--out', out], { stdio: 'ignore' });
   console.log(out);
 }
+rmSync(work, { recursive: true, force: true });
 console.log(`${readdirSync('public/thumbs').length} pictures`);

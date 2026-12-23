@@ -1,5 +1,5 @@
 /** All effects at once, by page, each with a picture. */
-import { thumbnail } from './sets.ts';
+import { PAGE_SIZE, thumbnail } from './sets.ts';
 import type { Page } from './sets.ts';
 
 export class Overview<T extends { name: string }> {
@@ -22,7 +22,7 @@ export class Overview<T extends { name: string }> {
         const card = document.createElement('button'), picture = document.createElement('img'), name = document.createElement('span'), key = document.createElement('kbd');
         picture.src = thumbnail(effect.name); picture.alt = '';
         picture.onerror = () => { picture.style.visibility = 'hidden'; };       // new effects have no picture yet
-        name.textContent = effect.name; key.textContent = page.extra ? '' : String(i + 1);
+        name.textContent = effect.name; key.textContent = page.extra ? '' : (page.effects.length > PAGE_SIZE ? `${Math.floor(i / PAGE_SIZE) + 1}/` : '') + (i % PAGE_SIZE + 1);      // page/key
         card.className = effect === current ? 'current' : '';
         card.append(picture, name, key);
         card.onclick = () => { this.toggle(current, false); this.choose(effect); };

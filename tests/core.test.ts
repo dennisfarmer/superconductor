@@ -68,14 +68,17 @@ test('the budget cuts above the limit, waits in between, and recovers', () => {
   assert.equal(nextCount(500, 1000, 0), 500);
 });
 
-test('pages hold at most eight effects, wrap round, and miss none', async () => {
+test('collections of any size become pages of eight, wrap round, and miss none', async () => {
   const { PAGES, EFFECTS } = await import('../src/effects/index.ts');
-  assert.ok(PAGES.every(p => p.effects.length >= 1 && p.effects.length <= PAGE_SIZE));
+  const big = withKeys([{ name: 'a', effects: Array.from({ length: 19 }, (_, i) => i) }, { name: 'x', effects: [90], extra: true }, { name: 'b', effects: [50, 51] }, { name: 'c', effects: [60, 61, 62, 63, 64, 65, 66, 67] }]);
+  assert.deepEqual(big.map(p => [p.name, p.effects.length]), [['a 1/3', 8], ['a 2/3', 8], ['a 3/3', 3], ['b', 2], ['c', 8]]);
+  assert.equal(pageOf([{ name: 'a', effects: Array.from({ length: 19 }, (_, i) => i) }], 17), 2);
   assert.equal(new Set(EFFECTS.map(e => e.name)).size, EFFECTS.length);
   const keyed = withKeys(PAGES), extras = PAGES.filter(p => p.extra).flatMap(p => p.effects);
   assert.equal(nextPage(keyed.length - 1, keyed.length), 0);
   assert.deepEqual(extras.map(e => e.name), ['rhythm_x', 'aquarium bright']);
-  assert.ok(keyed.every(p => !p.effects.some(e => extras.includes(e))));
+  assert.ok(keyed.every(p => p.effects.length <= PAGE_SIZE && !p.effects.some(e => extras.includes(e))));
+  assert.equal(keyed.flatMap(p => p.effects).length + extras.length, EFFECTS.length);
   assert.equal(pageOf(PAGES, extras[0], 2), 2);
   assert.equal(pageOf(PAGES, PAGES[1].effects[0]), 1);
   assert.equal(thumbnail('rhythm_x'), '/thumbs/rhythm-x.jpg');
