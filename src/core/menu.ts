@@ -31,7 +31,7 @@ export function openMenu(x: number, y: number, items: Item[]) {
 export function onRightClick(open: (e: MouseEvent) => void) {
   let opened = 0;
   const handle = (e: MouseEvent) => {
-    if ((e.target as Element).closest?.('#menu')) return;
+    if ((e.target as Element).closest?.('#menu, #overview')) return;
     e.preventDefault(); e.stopPropagation();
     if (e.timeStamp - opened < 400) return;          // the press and the menu event of one click
     opened = e.timeStamp;

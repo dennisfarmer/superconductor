@@ -6,6 +6,7 @@
 #                   page). Run it in a second terminal. MODEL=mrt2_base for the big one.
 #   make stop       stop the page if it is running somewhere else
 #   make test       unit tests and types
+#   make thumbnails   new pictures for the overview (key 9); NAME="deep ink" for one. The page has to run
 #
 #   make PORT=9200 BROWSER="Google Chrome"   another port or browser
 
@@ -16,7 +17,7 @@ SERVER_DIR := ../superconductor_server
 URL := http://localhost:$(PORT)
 LISTENING := lsof -tiTCP:$(PORT) -sTCP:LISTEN
 
-.PHONY: graphics music stop test
+.PHONY: graphics music stop test thumbnails
 .DEFAULT_GOAL := graphics
 
 node_modules/.package-lock.json: package-lock.json
@@ -42,3 +43,6 @@ stop:
 test: node_modules/.package-lock.json
 	npx tsc
 	npm test
+
+thumbnails:
+	node tools/thumbnails.mjs $(URL) "$(NAME)"

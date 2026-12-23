@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { nextCount } from '../src/core/budget.ts';
 import { apply, IDENTITY, solve } from '../src/core/mapping.ts';
 import { Objects, readOverlay } from '../src/core/objects.ts';
-import { inSet, nextSet, setCount, setOf } from '../src/core/sets.ts';
+import { nextPage, PAGE_SIZE, pageOf, thumbnail, withKeys } from '../src/core/sets.ts';
 import type { Overlay } from '../src/core/objects.ts';
 
 const close = (a: number, b: number, e = 1e-6) => assert.ok(Math.abs(a - b) < e, `${a} is not ${b}`);
@@ -68,14 +68,17 @@ test('the budget cuts above the limit, waits in between, and recovers', () => {
   assert.equal(nextCount(500, 1000, 0), 500);
 });
 
-test('effects come in sets of nine that wrap round', () => {
-  const all = Array.from({ length: 20 }, (_, i) => `e${i}`);
-  assert.equal(setCount(20), 3);
-  assert.deepEqual([0, 1, 2].map(s => nextSet(s, 20)), [1, 2, 0]);
-  assert.deepEqual(inSet(all, 1)[0], { item: 'e9', key: '1' });
-  assert.deepEqual(inSet(all, 2).map(e => e.item), ['e18', 'e19']);
-  assert.equal(setOf(8), 0); assert.equal(setOf(9), 1);
-  assert.equal(nextSet(0, 8), 0); assert.equal(setCount(9), 1); assert.equal(setCount(10), 2);
+test('pages hold at most eight effects, wrap round, and miss none', async () => {
+  const { PAGES, EFFECTS } = await import('../src/effects/index.ts');
+  assert.ok(PAGES.every(p => p.effects.length >= 1 && p.effects.length <= PAGE_SIZE));
+  assert.equal(new Set(EFFECTS.map(e => e.name)).size, EFFECTS.length);
+  const keyed = withKeys(PAGES), extras = PAGES.filter(p => p.extra).flatMap(p => p.effects);
+  assert.equal(nextPage(keyed.length - 1, keyed.length), 0);
+  assert.deepEqual(extras.map(e => e.name), ['rhythm_x', 'aquarium bright']);
+  assert.ok(keyed.every(p => !p.effects.some(e => extras.includes(e))));
+  assert.equal(pageOf(PAGES, extras[0], 2), 2);
+  assert.equal(pageOf(PAGES, PAGES[1].effects[0]), 1);
+  assert.equal(thumbnail('rhythm_x'), '/thumbs/rhythm-x.jpg');
 });
 
 test('every object has a hue of its own, which never changes when others come or go', () => {

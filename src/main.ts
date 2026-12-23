@@ -9,7 +9,8 @@ import { LedPreview } from './core/led-preview.ts';
 import { LED_COUNT } from './core/leds.ts';
 import { closeMenu, openMenu } from './core/menu.ts';
 import type { Item } from './core/menu.ts';
-import { inSet, nextSet, setCount, setOf } from './core/sets.ts';
+import { Overview } from './core/overview.ts';
+import { nextPage, pageOf, withKeys } from './core/sets.ts';
 import { TestPoints } from './core/points.ts';
 import { AudioFile } from './music/audio-file.ts';
 import { MusicPanel } from './music/panel.ts';
@@ -17,7 +18,7 @@ import { PlayerBar } from './music/player-bar.ts';
 import { FakeMusic } from './music/signals.ts';
 import type { MusicSource } from './music/signals.ts';
 import { SuperConductor } from './music/superconductor.ts';
-import { EFFECTS } from './effects/index.ts';
+import { EFFECTS, PAGES } from './effects/index.ts';
 
 const options = new URLSearchParams(location.search);
 const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -111,17 +112,20 @@ function show(what: 'text' | 'circles', on: boolean) {
 function applyShown() { hud.hidden = !shown.text; el('points').classList.toggle('bare', !shown.circles); }
 applyShown();
 
-let set = setOf(EFFECTS.indexOf(effect)), noticeTimer = 0;
-const setName = () => `effects, set ${set + 1} of ${setCount(EFFECTS.length)}`;
-/** Goes to the next set and shows what its keys do for a moment, even with the debug text hidden. */
-function turnSet() {
-  set = nextSet(set, EFFECTS.length);
+const KEYED = withKeys(PAGES);
+let page = pageOf(PAGES, effect), noticeTimer = 0;
+const pageName = () => `${KEYED[page].name} (page ${page + 1} of ${KEYED.length})`;
+/** Goes to the next page and shows what its keys do for a moment, even with the debug text hidden. */
+function turnPage() {
+  page = nextPage(page, KEYED.length);
   const notice = el('notice');
-  notice.textContent = `${setName()}\n\n${inSet(EFFECTS, set).map(({ item, key }) => `${key}  ${item.name}`).join('\n')}\n0  next set`;
+  notice.textContent = `${pageName()}\n\n${KEYED[page].effects.map((e, i) => `${i + 1}  ${e.name}`).join('\n')}\n\n0  next page\n9  view all`;
   notice.hidden = false;
   clearTimeout(noticeTimer);
   noticeTimer = window.setTimeout(() => { notice.hidden = true; }, 3000);
 }
+const overview = new Overview(el('overview'), PAGES, e => use(e.name));
+const viewAll = () => { closeMenu(); el('notice').hidden = true; overview.toggle(effect); };
 
 /** Changes the effect in place, so the music, circles and tracking carry on. */
 const ledPreview = new LedPreview(el<HTMLCanvasElement>('floor'), el('table'));
@@ -134,10 +138,10 @@ function showLeds(on: boolean) {
 showLeds(leds);
 
 function use(name: string) {
-  set = setOf(EFFECTS.findIndex(e => e.name === name));
   const next = EFFECTS.find(e => e.name === name);
   if (!next || next === effect) return;
   effect = next;
+  page = pageOf(PAGES, effect, page);
   localStorage.setItem('effect', name);
   const url = new URL(location.href);
   url.searchParams.delete('effect');
@@ -151,9 +155,10 @@ const fullScreen = () => void (document.fullscreenElement ? document.exitFullscr
 
 const menuAt = { x: 0, y: 0 };    // where the menu is, to open it again in place
 const backgroundMenu = (): Item[] => [
-  { heading: setName() },
-  ...inSet(EFFECTS, set).map(({ item, key }) => ({ label: item.name, keys: key, checked: item === effect, run: () => use(item.name) })),
-  { label: 'next set', keys: '0', run: () => { set = nextSet(set, EFFECTS.length); openMenu(menuAt.x, menuAt.y, backgroundMenu()); } },
+  { heading: pageName() },
+  ...KEYED[page].effects.map((e, i) => ({ label: e.name, keys: String(i + 1), checked: e === effect, run: () => use(e.name) })),
+  { label: 'next page', keys: '0', run: () => { page = nextPage(page, KEYED.length); openMenu(menuAt.x, menuAt.y, backgroundMenu()); } },
+  { label: 'view all', keys: '9', run: viewAll },
   { heading: 'music' },
   { label: 'audio file (or drop one here)', keys: 'A', checked: music instanceof AudioFile, run: playFile },
   { label: 'SuperConductor, live', keys: 'S', checked: music instanceof SuperConductor, run: playLive },
@@ -182,7 +187,8 @@ const points = new TestPoints(el('points'), effect.roles, (x, y) => { Object.ass
 addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement).matches('input:not([type=range])')) return;
   const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;      // caps lock doesn't matter
-  if (key === 'Escape') closeMenu();
+  if (key === 'Escape') { closeMenu(); overview.toggle(effect, false); }
+  else if (key === '9') viewAll();
   else if (key === 'm') { if (!closeMenu()) { Object.assign(menuAt, { x: innerWidth / 2 - 130, y: innerHeight / 8 }); openMenu(menuAt.x, menuAt.y, backgroundMenu()); } }
   else if (key === 'a') playFile();
   else if (key === 's') playLive();
@@ -196,8 +202,8 @@ addEventListener('keydown', e => {
   else if (key === 'd') setDemo(!demo);
   else if (key === 'f') fullScreen();
   else if (key === 'Backspace') points.clear();
-  else if (key === '0') turnSet();
-  else if (/^[1-9]$/.test(key)) { const chosen = inSet(EFFECTS, set)[+key - 1]; if (chosen) use(chosen.item.name); }   // a number with no effect does nothing
+  else if (key === '0') turnPage();
+  else if (/^[1-8]$/.test(key)) { const chosen = KEYED[page].effects[+key - 1]; if (chosen) { overview.toggle(effect, false); use(chosen.name); } }   // a number with no effect does nothing
   else calibrate(key);
 });
 
@@ -255,7 +261,7 @@ right-click   menu (or m)         f  full screen
  elsewhere                        backspace  remove all circles
 a  audio file    s  SuperConductor, live    b  made-up beat    space  pause    ←→  5 s
 l  preview of the LED lights round the table (${LED_COUNT})
-${setName()}:  ${inSet(EFFECTS, set).map(({ item, key }) => `${key} ${item.name}`).join('   ')}   0 next set`;
+${pageName()}:  ${KEYED[page].effects.map((e, i) => `${i + 1} ${e.name}`).join('   ')}   0 next page   9 view all`;
     }
     engine.ledsOn = leds;
     if (leds) ledPreview.draw(engine.leds.colors);

@@ -33,8 +33,9 @@ Playback app have to be off. The test song is `reference/audio/test.m4a`, which 
 | Click / drag / scroll | Add a **circle** (a stand-in for a tracked object) / move it / resize it |
 | Right-click a circle | Remove it, or change what it **acts as** (food, predator, push, pull ...) |
 | Right-click elsewhere, Control-click, or `m` | Menu: everything, with its shortcut key |
-| `1` to `9` | Choose an effect from the current set of nine; the music keeps playing |
-| `0` | Next set, and back to the first after the last |
+| `1` to `8` | Choose an effect from the current page; the music keeps playing |
+| `0` | Next page of effects, and back to the first after the last |
+| `9` | View all: every effect with a picture. Click one, or press `9` again to close. The extras (rhythm_x, aquarium bright) are only here |
 | `t` / `r` | Hide the text / the circles (they still work) |
 | `l` | Preview of the LED strip under the table: its light on the floor, from the picture's edge |
 | `p` / `d` | Sliders, with a button to reset them / two objects that move by themselves |
