@@ -61,6 +61,37 @@ export type FluidEffect = Common & {
   wgsl: string;
 };
 
+/** A living network: agents walk, leave a trail, sense the trail ahead at three points and steer to
+ *  it. The trail spreads and fades. Objects are solid. Everything is in TV pixels and seconds. */
+export type TrailsEffect = Common & {
+  kind: 'trails';
+  /** `spread`: how much of the trail moves to its neighbours, 0-1 per frame at 60 fps. */
+  params: { spread: Param };
+  /** Agents. */
+  count: number;
+  /** Strength of the glow, and colour put back after bright light is rolled off (1: none). */
+  look: { glow: number; saturation: number };
+  /**  struct Agent { pos: vec2f, way: f32, kind: u32 }                 `way`: its heading
+   *   struct Walk { speed: f32, turn: f32, reach: f32, angle: f32, stray: f32 }
+   *       pixels per second, radians per second, how far ahead and how far aside it senses, and how
+   *       much it wanders at random (radians per second)
+   *   A trail is four numbers: three species or colours (rgb), and one for anything else (a).
+   *
+   *   fn born(a: Agent, i: u32, r: u32) -> vec4f   where it may start again (xy), as what kind (z)
+   *                                                and the chance of it per second (w). r: random
+   *   fn walk(a: Agent, i: u32) -> Walk
+   *   fn sense(p: vec2f, trail: vec4f, a: Agent, i: u32) -> f32   how attractive a place is
+   *   fn deposit(a: Agent, i: u32) -> vec4f        trail it leaves, per second
+   *   fn fade(p: vec2f, trail: vec4f) -> vec4f     how fast the trail goes, per second (1: to 37%)
+   *   fn resist(p: vec2f, trail: vec4f) -> f32     for `path`: 0 where paths start, else how many
+   *                                                pixels one pixel counts for (1 on a thread)
+   *   fn look(p: vec2f, trail: vec4f, slope: vec2f, path: f32) -> vec3f   light at a TV pixel.
+   *       slope: gradient of r+g+b per TV pixel. path: distance to the nearest start along the
+   *       threads, so light can run along them: `fract(W.beats - path / 700.)`
+   *  All of them can read `trailAt(p)` and `pathAt(p)`. */
+  wgsl: string;
+};
+
 export type Layer = {
   name: string;
   instances: number;
@@ -71,4 +102,4 @@ export type Layer = {
   wgsl: string;
 };
 
-export type Effect = ParticleEffect | SceneEffect | FluidEffect;
+export type Effect = ParticleEffect | SceneEffect | FluidEffect | TrailsEffect;

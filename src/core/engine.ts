@@ -8,13 +8,14 @@ import type { TrackedObject } from './objects.ts';
 import { Particles } from './particles.ts';
 import { Scene } from './scene.ts';
 import type { Signals } from '../music/signals.ts';
+import { Trails } from './trails.ts';
 import { AT, WORLD, WORLD_BYTES } from './world.wgsl.ts';
 
 const STEP = 1 / 120;
 const MAX_STEPS = 4;          // after a stall, drop time rather than fall further behind
 const GLOW_LEVELS = 5;
 const SCALE = 2 / 3;          // effects draw at this fraction of the canvas...
-const LOW_SCALE = 0.45;       // ...or this one, for scenes and fluids over the budget
+const LOW_SCALE = 0.45;       // ...or this one, for scenes, fluids and trails over the budget
 const PARAM_BYTES = 256;
 
 export class Engine {
@@ -63,7 +64,7 @@ export class Engine {
     this.context.configure({ device, format, alphaMode: 'opaque' });
     const uniform = (size: number) => device.createBuffer({ size, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     this.shared = { device, world: uniform(WORLD_BYTES), params: uniform(PARAM_BYTES) };
-    this.sim = effect.kind === 'particles' ? new Particles(this.shared, effect, effect) : effect.kind === 'fluid' ? new Fluid(this.shared, effect) : new Scene(this.shared, effect);
+    this.sim = effect.kind === 'particles' ? new Particles(this.shared, effect, effect) : effect.kind === 'fluid' ? new Fluid(this.shared, effect) : effect.kind === 'trails' ? new Trails(this.shared, effect) : new Scene(this.shared, effect);
 
     const pass = (label: string, code: string, target: GPUTextureFormat) => {
       const module = shader(device, label, FULLSCREEN + code);
