@@ -232,7 +232,9 @@ export const colorInk: FluidEffect = {
     line: { value: 5, min: 2, max: 12,
       from: 'nothing: a fixed setting', about: 'Thickness of the glowing lines.' },
     depth: { value: 1, min: 0, max: 2.5,
-      from: 'kick', about: 'Distance between the layers. A kick pushes them apart for a moment.' },
+      from: 'nothing: a fixed setting', about: 'Distance between the layers.' },
+    bounce: { value: 0, min: 0, max: 2,
+      from: 'kick', about: 'How far a kick shoves the deeper layers apart for a moment. 0 keeps them steady.' },
     shadow: { value: 0.85, min: 0, max: 1,
       from: 'nothing: a fixed setting', about: 'How dark the shadows are that upper ink throws on the ink below.' },
     colorSpeed: { value: 1, min: 0, max: 5,
@@ -249,7 +251,7 @@ fn look(p: vec2f, dye: vec4f, slope: vec2f, v: vec2f) -> vec3f {
   let mid = W.size * .5;
   // the viewpoint drifts, and a kick pushes the layers apart for a moment
   let kick = min(W.kick * exp(6. * min(W.kickAge, 1.)), 1.) * W.kickAge * 38. * exp(-W.kickAge * 14.);
-  let apart = P.depth * (1. + .5 * kick);
+  let apart = P.depth * (1. + .5 * kick * P.bounce);
   let eye = vec2f(sin(W.time * .11), cos(W.time * .083)) * 90. * apart;
   let high = clamp(.35 + 1.1 * W.energy + .5 * W.build, 0., 1.);   // quiet ink sinks, a build lifts it
 

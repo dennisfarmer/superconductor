@@ -32,7 +32,7 @@ fn rimHue(p: vec2f) -> f32 {
 fn look(p: vec2f, dye: vec4f, slope: vec2f, v: vec2f) -> vec3f {
   let mid = W.size * .5;
   let kick = min(W.kick * exp(6. * min(W.kickAge, 1.)), 1.) * W.kickAge * 38. * exp(-W.kickAge * 14.);
-  let apart = P.depth * (1. + .35 * kick);
+  let apart = P.depth * (1. + .35 * kick * P.bounce);
   let eye = vec2f(sin(W.time * .11), cos(W.time * .083)) * 75. * apart;
   let high = clamp(.35 + 1.1 * W.energy + .5 * W.build, 0., 1.);
 
