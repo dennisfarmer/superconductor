@@ -4,6 +4,7 @@ import { aquariumBright } from './aquarium-bright.ts';
 import { aquarium } from './aquarium.ts';
 import { colorInk } from './color-ink.ts';
 import { constellations } from './constellations.ts';
+import { deepInk } from './deep-ink.ts';
 import { ferrofluid } from './ferrofluid.ts';
 import { garden } from './garden.ts';
 import { ink } from './ink.ts';
@@ -17,5 +18,5 @@ import { storm } from './storm.ts';
 
 export const EFFECTS: Effect[] = [
   momentum, aquarium, aquariumBright, singingSand, loom, constellations, ferrofluid, ink, nightCity,
-  garden, storm, mycelium, reflections, colorInk,
+  garden, storm, mycelium, reflections, colorInk, deepInk,
 ];

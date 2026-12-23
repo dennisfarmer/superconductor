@@ -5,6 +5,8 @@ import { IDENTITY, solve } from './core/mapping.ts';
 import type { Mapping, Point } from './core/mapping.ts';
 import { Objects, Tracking } from './core/objects.ts';
 import type { Sighting } from './core/objects.ts';
+import { LedPreview } from './core/led-preview.ts';
+import { LED_COUNT } from './core/leds.ts';
 import { closeMenu, openMenu } from './core/menu.ts';
 import type { Item } from './core/menu.ts';
 import { inSet, nextSet, setCount, setOf } from './core/sets.ts';
@@ -33,6 +35,7 @@ let note = '';
 try { tracking.mapping = JSON.parse(localStorage.getItem('mapping') ?? '') as Mapping; } catch { /* not calibrated yet */ }
 
 function calibrate(key: string) {
+  if (key === 'c') showLeds(false);        // the marks need the whole screen
   if (key === 'c') { captured = captured ? null : []; note = ''; }
   else if (key === 'x' && captured) { captured = null; tracking.mapping = IDENTITY; localStorage.removeItem('mapping'); }
   else if (key === ' ' && captured) {
@@ -118,6 +121,15 @@ function turnSet() {
 }
 
 /** Changes the effect in place, so the music, circles and tracking carry on. */
+const ledPreview = new LedPreview(el<HTMLCanvasElement>('floor'), el('table'));
+let leds = stored('leds') !== null;
+function showLeds(on: boolean) {
+  leds = on;
+  if (on) localStorage.setItem('leds', '1'); else localStorage.removeItem('leds');
+  ledPreview.show(on);
+}
+showLeds(leds);
+
 function use(name: string) {
   set = setOf(EFFECTS.findIndex(e => e.name === name));
   const next = EFFECTS.find(e => e.name === name);
@@ -149,6 +161,7 @@ const backgroundMenu = (): Item[] => [
   { label: 'debug text', keys: 'T', checked: shown.text, run: () => show('text', !shown.text) },
   { label: 'circles', keys: 'R', checked: shown.circles, run: () => show('circles', !shown.circles) },
   { label: 'sliders', keys: 'P', checked: !panel.hidden, run: () => { panel.hidden = !panel.hidden; } },
+  { label: 'LED preview', keys: 'L', checked: leds, run: () => showLeds(!leds) },
   { label: 'demo objects', keys: 'D', checked: demo, run: () => setDemo(!demo) },
   { label: 'full screen', keys: 'F', checked: !!document.fullscreenElement, run: fullScreen },
   { heading: 'circles' },
@@ -165,22 +178,24 @@ const points = new TestPoints(el('points'), effect.roles, (x, y) => { Object.ass
 
 addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement).matches('input:not([type=range])')) return;
-  if (e.key === 'Escape') closeMenu();
-  else if (e.key === 'm') { if (!closeMenu()) { Object.assign(menuAt, { x: innerWidth / 2 - 130, y: innerHeight / 8 }); openMenu(menuAt.x, menuAt.y, backgroundMenu()); } }
-  else if (e.key === 'a') playFile();
-  else if (e.key === 's') playLive();
-  else if (e.key === 'b') playMadeUp();
-  else if (e.key === ' ' && !captured) { e.preventDefault(); music.pause(); }
-  else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && music instanceof AudioFile) { e.preventDefault(); music.seek(music.position + (e.key === 'ArrowLeft' ? -5 : 5)); }
-  else if (e.key === 'p') panel.hidden = !panel.hidden;
-  else if (e.key === 't') show('text', !shown.text);
-  else if (e.key === 'r') show('circles', !shown.circles);
-  else if (e.key === 'd') setDemo(!demo);
-  else if (e.key === 'f') fullScreen();
-  else if (e.key === 'Backspace') points.clear();
-  else if (e.key === '0') turnSet();
-  else if (/^[1-9]$/.test(e.key)) { const chosen = inSet(EFFECTS, set)[+e.key - 1]; if (chosen) use(chosen.item.name); }   // a number with no effect does nothing
-  else calibrate(e.key);
+  const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;      // caps lock doesn't matter
+  if (key === 'Escape') closeMenu();
+  else if (key === 'm') { if (!closeMenu()) { Object.assign(menuAt, { x: innerWidth / 2 - 130, y: innerHeight / 8 }); openMenu(menuAt.x, menuAt.y, backgroundMenu()); } }
+  else if (key === 'a') playFile();
+  else if (key === 's') playLive();
+  else if (key === 'b') playMadeUp();
+  else if (key === ' ' && !captured) { e.preventDefault(); music.pause(); }
+  else if ((key === 'ArrowLeft' || key === 'ArrowRight') && music instanceof AudioFile) { e.preventDefault(); music.seek(music.position + (key === 'ArrowLeft' ? -5 : 5)); }
+  else if (key === 'p') panel.hidden = !panel.hidden;
+  else if (key === 't') show('text', !shown.text);
+  else if (key === 'l') showLeds(!leds);
+  else if (key === 'r') show('circles', !shown.circles);
+  else if (key === 'd') setDemo(!demo);
+  else if (key === 'f') fullScreen();
+  else if (key === 'Backspace') points.clear();
+  else if (key === '0') turnSet();
+  else if (/^[1-9]$/.test(key)) { const chosen = inSet(EFFECTS, set)[+key - 1]; if (chosen) use(chosen.item.name); }   // a number with no effect does nothing
+  else calibrate(key);
 });
 
 function demoObjects(t: number): Sighting[] {
@@ -232,8 +247,11 @@ right-click   remove it, or       d  demo objects
 right-click   menu (or m)         f  full screen
  elsewhere                        backspace  remove all circles
 a  audio file    s  SuperConductor, live    b  made-up beat    space  pause    ←→  5 s
+l  preview of the LED lights round the table (${LED_COUNT})
 ${setName()}:  ${inSet(EFFECTS, set).map(({ item, key }) => `${key} ${item.name}`).join('   ')}   0 next set`;
     }
+    engine.ledsOn = leds;
+    if (leds) ledPreview.draw(engine.leds.colors);
     engine.render(t, dt, music.read(dt), objects.visible());
   };
   requestAnimationFrame(frame);

@@ -4,6 +4,7 @@ import type { Effect } from './effect.ts';
 import { Fluid } from './fluid.ts';
 import { bind, FULLSCREEN, fullscreenPass, LIGHT, lightTexture, shader } from './gpu.ts';
 import type { Shared, Simulation } from './gpu.ts';
+import { Leds } from './leds.ts';
 import type { TrackedObject } from './objects.ts';
 import { Particles } from './particles.ts';
 import { Scene } from './scene.ts';
@@ -24,6 +25,9 @@ export class Engine {
   /** 0.2-1: how much of the effect is running (budget.ts). */
   quality = 1;
   readonly effect: Effect;
+  /** Colours for LEDs round the table. Only kept up to date while `ledsOn`. */
+  readonly leds: Leds;
+  ledsOn = false;
   private device: GPUDevice;
   private context: GPUCanvasContext;
   private shared: Shared;
@@ -96,6 +100,7 @@ export class Engine {
   return vec4f(pow(mapped, vec3f(1. / 2.2)) + n / 255., 1.);
 }`, format);
     this.sampler = device.createSampler({ magFilter: 'linear', minFilter: 'linear' });
+    this.leds = new Leds(device);
     if (device.features.has('timestamp-query')) {
       const buffer = (usage: number) => device.createBuffer({ size: 16, usage });
       this.timing = {
@@ -139,7 +144,7 @@ export class Engine {
       first: of(this.downPipe, picture, sampler),
       show: of(this.showPipe, picture, sampler, up[0], size),
     }));
-    return { size, sides, textures: [...down, ...up], down: down.map(t => t.createView()), up: up.map(t => t.createView()),
+    return { size, sides, leds: this.leds.bindTo(down[2]), textures: [...down, ...up], down: down.map(t => t.createView()), up: up.map(t => t.createView()),
       downBinds: down.slice(0, -1).map(t => of(this.downPipe, t, sampler)),
       upBinds: up.map((_, k) => of(this.upPipe, down[k], sampler, k + 1 < up.length ? up[k + 1] : down[k + 1])) };
   }
@@ -177,9 +182,12 @@ export class Engine {
     const side = view.sides[sim.draw(e)];
     view.down.forEach((t, i) => fullscreenPass(e, t, this.downPipe, i ? view.downBinds[i - 1] : side.first));
     for (let i = view.up.length - 1; i >= 0; i--) fullscreenPass(e, view.up[i], this.upPipe, view.upBinds[i]);
+    const readLeds = this.ledsOn ? this.leds.encode(e, view.leds) : null;
     fullscreenPass(e, this.context.getCurrentTexture().createView(), this.showPipe, side.show, slot ? { querySet: querySet!, endOfPassWriteIndex: 1 } : undefined);
     if (slot) { e.resolveQuerySet(querySet!, 0, 2, this.timing!.resolve, 0); e.copyBufferToBuffer(this.timing!.resolve, 0, slot, 0, 16); }
     device.queue.submit([e.finish()]);
+    readLeds?.();
+    if (this.ledsOn) this.leds.step(dt);
     if (slot) void slot.mapAsync(GPUMapMode.READ).then(() => {
       const [a, b] = new BigUint64Array(slot.getMappedRange());
       const ms = Number(b - a) / 1e6;

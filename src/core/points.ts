@@ -28,7 +28,7 @@ export class TestPoints {
     layer.addEventListener('pointerdown', e => {
       if (e.button !== 0) return;
       if (closeMenu()) return;                       // this click only closes the menu
-      const key = (e.target as HTMLElement).dataset.key ?? this.add(e.clientX / innerWidth, e.clientY / innerHeight);
+      const key = (e.target as HTMLElement).dataset.key ?? this.add(this.at(e).x, this.at(e).y);
       if (key !== null) this.drag(key, e);
     });
   }
@@ -42,6 +42,9 @@ export class TestPoints {
 
   /** Called every frame: hands the points to `objects` like any other source. */
   send(objects: Objects, dt: number) { objects.update('test', [...this.points.values()].map(p => p.at), dt); }
+
+  /** Where the mouse is on the picture, 0-1, also while the LED preview shrinks it. */
+  private at(e: MouseEvent) { const b = this.layer.getBoundingClientRect(); return { x: (e.clientX - b.left) / b.width, y: (e.clientY - b.top) / b.height }; }
 
   private menu(key: string): Item[] {
     const p = this.points.get(key)!;
@@ -72,11 +75,12 @@ export class TestPoints {
 
   private drag(key: string, start: PointerEvent) {
     const { at, ring } = this.points.get(key)!;
-    const dx = at.x - start.clientX / innerWidth, dy = at.y - start.clientY / innerHeight;
+    const from = this.at(start), dx = at.x - from.x, dy = at.y - from.y;
     ring.setPointerCapture(start.pointerId);
     ring.onpointermove = e => {
-      at.x = Math.min(1, Math.max(0, e.clientX / innerWidth + dx));
-      at.y = Math.min(1, Math.max(0, e.clientY / innerHeight + dy));
+      const now = this.at(e);
+      at.x = Math.min(1, Math.max(0, now.x + dx));
+      at.y = Math.min(1, Math.max(0, now.y + dy));
       this.place(key);
     };
     ring.onpointerup = ring.onpointercancel = () => { ring.onpointermove = null; this.save(); };
@@ -86,7 +90,7 @@ export class TestPoints {
 
   private place(key: string) {
     const { at, ring } = this.points.get(key)!;
-    ring.style.left = `${at.x * 100}%`; ring.style.top = `${at.y * 100}%`; ring.style.width = `${at.radius * 200}vw`;
+    ring.style.left = `${at.x * 100}%`; ring.style.top = `${at.y * 100}%`; ring.style.width = `${at.radius * 200}%`;
     ring.dataset.role = this.roles[at.role % this.roles.length];
   }
 

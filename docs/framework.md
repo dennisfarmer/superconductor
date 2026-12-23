@@ -23,6 +23,7 @@ sliders ─────────► P ─────────────
 | `shapes.wgsl.ts` | For scenes: `over`, `ball` (glossy glass), `caustic` (light net), `rainbow` |
 | `objects.ts`, `mapping.ts` | Objects from every source; camera to screen |
 | `points.ts`, `menu.ts` | Test circles and the right-click menu |
+| `leds.ts`, `led-preview.ts` | Colours for LEDs under the table's rim, and the `l` preview |
 | `budget.ts` | When to lower quality |
 
 ## Music (`src/music/`)
@@ -94,11 +95,20 @@ Not built yet: falling sand that piles up on a grid.
   threshold makes fish flee from ordinary movement and crowd the edges.
 - Dust that loops over things costs particles x things x 2 steps a frame. The pond is 220,000 x 20.
 
+**LEDs round the table**
+- `leds.ts` averages the outer 12% of the picture into 176 colours, clockwise from the top left (56 across, 32
+  down: 60 a metre round this TV). Bright parts count for more. `engine.leds.colors` is what a controller
+  would be sent; nothing sends it yet, and it is only updated while `engine.ledsOn` is set.
+- They shine best when the picture's edge has one family of colours and is never quite black. See `deep-ink`:
+  colours settle on one hue near the rim, and a faint light lines it.
+
 **Input**
 - Use `onRightClick` (`menu.ts`) for right-clicks. It listens for the press itself, on the whole page.
   With the browser's `contextmenu` event alone, right-click failed for Dennis in the full-screen window on
   the TV. Two causes were found and fixed (text over the picture blocked it, and a Control-click also added a
   circle), but which one he hit isn't known.
+- Give every visible part of an effect its own slider, named for what it looks like (`crease`, `pulse`), so it can
+  be turned off. Dennis dislikes straight wave fronts crossing the picture.
 - Give every menu item its key (`keys`), so nobody has to remember them.
 
 - An outward push on dust at every kick slowly empties the middle. Push out, then back.

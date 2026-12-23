@@ -6,28 +6,8 @@
  *  green are its x and y, blue and alpha the amount of ink. `look` turns that into clean colour. */
 import type { FluidEffect } from '../core/effect.ts';
 
-export const colorInk: FluidEffect = {
-  kind: 'fluid',
-  name: 'color ink',
-  // 'all' plays every part of the music, so one object is enough
-  roles: ['all', 'kick', 'snare', 'hats', 'melody', 'prism', 'sink'],
-  look: { glow: 0.22, saturation: 1.35 },
-  params: {
-    fade: { value: 0.42, min: 0.05, max: 2 },
-    curl: { value: 0.8, min: 0, max: 4 },
-    burst: { value: 1, min: 0, max: 2.5 },
-    jets: { value: 1, min: 0, max: 2.5 },
-    stream: { value: 1, min: 0, max: 3 },
-    swirl: { value: 1, min: 0, max: 4 },
-    line: { value: 5, min: 2, max: 12 },
-    depth: { value: 1, min: 0, max: 2.5 },        // distance between the layers
-    shadow: { value: 0.85, min: 0, max: 1 },
-    colorSpeed: { value: 1, min: 0, max: 5 },     // how fast colours run along the ink
-    colorRange: { value: 1, min: 0, max: 2.5 },   // how far they stray from the chord's hue
-    recolor: { value: 0.85, min: 0, max: 2 },      // how much old ink turns to the new chord
-    brightness: { value: 1, min: 0.2, max: 3 },
-  },
-  wgsl: /* wgsl */ `
+/** Everything except `look`. `deep-ink` uses it too. */
+export const COLOR_INK = /* wgsl */ `
 const ALL = 0u; const KICK = 1u; const SNARE = 2u; const HATS = 3u; const MELODY = 4u; const PRISM = 5u; const SINK = 6u;
 const TAU = 6.2832;
 const LOW = 12.; const NOTES = 36.;   // the melody is C3 to B5; lower notes are the bass
@@ -176,16 +156,19 @@ fn pure(h: f32) -> vec3f {
 }
 
 // colour of ink: its own hue, pulled towards the chord, shifted along a film like oil on water
+var<private> calmHue: f32 = 0.;
+var<private> calm: f32 = 0.;   // 0-1: how much look() wants every colour to agree with the chord here
 fn colorOf(dye: vec4f, film: f32, slow: f32) -> vec3f {
+  let range = P.colorRange * (1. - .9 * calm);
   let own = dye.rg / max(dye.b, 1e-4) * 2. - 1.;
-  let to = own + dir(chordHue() * TAU) * P.recolor;
+  let to = own * (1. - .8 * calm) + dir((chordHue() + calmHue) * TAU) * (P.recolor + calm * 1.5);
   let h = atan2(to.y, to.x + 1e-4) / TAU;
   let wave = sin(film);
   // a few neighbouring hues, and now and then a stretch of the opposite one, with a dark edge between
   let other = sin(slow);
-  let accent = smoothstep(.87, .90, other) * min(P.colorRange, 1.);
-  let edge = 1. - .8 * dot_((other - .885) / .02) * min(P.colorRange, 1.);
-  return mix(pure(h + .10 * P.colorRange * wave), pure(h + .5), accent) * edge;
+  let accent = smoothstep(.87, .90, other) * min(range, 1.);
+  let edge = 1. - .8 * dot_((other - .885) / .02) * min(range, 1.);
+  return mix(pure(h + .10 * range * wave), pure(h + .5), accent) * edge;
 }
 
 struct Sheet { light: vec3f, cover: f32 }
@@ -225,6 +208,30 @@ fn turn2(s: vec2f) -> vec2f { return vec2f(s.x * .77 + s.y * .64, s.y * .77 - s.
 // 0 outside the pool, where the deeper layers have no ink
 fn inside(p: vec2f) -> f32 { let room = min(p, W.size - p); return smoothstep(0., 260., min(room.x, room.y)); }
 
+`;
+
+export const colorInk: FluidEffect = {
+  kind: 'fluid',
+  name: 'color ink',
+  // 'all' plays every part of the music, so one object is enough
+  roles: ['all', 'kick', 'snare', 'hats', 'melody', 'prism', 'sink'],
+  look: { glow: 0.22, saturation: 1.35 },
+  params: {
+    fade: { value: 0.42, min: 0.05, max: 2 },
+    curl: { value: 0.8, min: 0, max: 4 },
+    burst: { value: 1, min: 0, max: 2.5 },
+    jets: { value: 1, min: 0, max: 2.5 },
+    stream: { value: 1, min: 0, max: 3 },
+    swirl: { value: 1, min: 0, max: 4 },
+    line: { value: 5, min: 2, max: 12 },
+    depth: { value: 1, min: 0, max: 2.5 },        // distance between the layers
+    shadow: { value: 0.85, min: 0, max: 1 },
+    colorSpeed: { value: 1, min: 0, max: 5 },     // how fast colours run along the ink
+    colorRange: { value: 1, min: 0, max: 2.5 },   // how far they stray from the chord's hue
+    recolor: { value: 0.85, min: 0, max: 2 },      // how much old ink turns to the new chord
+    brightness: { value: 1, min: 0.2, max: 3 },
+  },
+  wgsl: /* wgsl */ `${COLOR_INK}
 fn look(p: vec2f, dye: vec4f, slope: vec2f, v: vec2f) -> vec3f {
   let mid = W.size * .5;
   // the viewpoint drifts, and a kick pushes the layers apart for a moment

@@ -4,7 +4,10 @@
 <title>SuperConductor Graphics</title>
 <style>
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
-  canvas { display: block; width: 100vw; height: 100vh; }
+  canvas { display: block; width: 100%; height: 100%; }
+  #floor { position: fixed; inset: 0; }
+  #table { position: fixed; inset: 0; }
+  #table.leds { inset: 11vh 11vw; outline: 0.5vw solid #0a0a0a; }
   #hud, #panel, #guide { position: fixed; color: #aaa; font: 14px ui-monospace, monospace; white-space: pre; }
   #hud { left: 16px; top: 16px; pointer-events: none; }
   #panel { right: 16px; top: 16px; display: grid; gap: 6px; }
@@ -12,7 +15,7 @@
   #panel button:disabled { color: #777; }
   #panel label { display: grid; grid-template-columns: 110px 180px 50px; align-items: center; }
   #guide { inset: 0; display: grid; place-items: center; text-align: center; font-size: 28px; pointer-events: none; }
-  #points { position: fixed; inset: 0; }
+  #points { position: absolute; inset: 0; }
   .point { position: absolute; aspect-ratio: 1; box-sizing: border-box; border: 2px solid; border-radius: 50%; translate: -50% -50%; cursor: grab; touch-action: none; }
   .point:active { cursor: grabbing; }
   .point::after { content: attr(data-role); position: absolute; top: 100%; left: 50%; translate: -50% 4px; color: #fff; text-shadow: 0 0 4px #000; font: 13px ui-monospace, monospace; pointer-events: none; }
@@ -36,8 +39,8 @@
   #menu .heading { padding: 8px 10px 3px; color: #8a94a3; font-size: 12px; }
   [hidden] { display: none !important; }
 </style>
-<canvas id="view"></canvas>
-<div id="points"></div>
+<canvas id="floor" hidden></canvas>
+<div id="table"><canvas id="view"></canvas><div id="points"></div></div>
 <div id="hud"></div><div id="panel" hidden></div><div id="music" hidden></div><div id="player" hidden></div><div id="notice" hidden></div><div id="guide" hidden></div>
 <script type="module" src="/src/main.ts"></script>
 </html>
