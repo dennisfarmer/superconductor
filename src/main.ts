@@ -19,7 +19,7 @@ const options = new URLSearchParams(location.search);
 const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = el<HTMLCanvasElement>('view'), hud = el('hud'), panel = el('panel'), guide = el('guide');
 const stored = (key: string) => localStorage.getItem(key);
-const effect = EFFECTS.find(e => e.name === (options.get('effect') ?? stored('effect'))) ?? EFFECTS[0];
+let effect = EFFECTS.find(e => e.name === (options.get('effect') ?? stored('effect'))) ?? EFFECTS[0];
 const objects = new Objects();
 const tracking = new Tracking(objects, options.get('tracking') ?? 'ws://localhost:9100/ws/tracking');
 let demo = options.has('demo');
@@ -72,14 +72,17 @@ if (options.get('music') === 'file') playFile();
 if (options.get('music') === 'live') playLive();
 
 // ---- sliders
-for (const [name, p] of Object.entries(effect.params)) {
-  const row = document.createElement('label'), slider = document.createElement('input'), value = document.createElement('span');
-  Object.assign(slider, { type: 'range', min: p.min, max: p.max, step: (p.max - p.min) / 200, value: p.value });
-  value.textContent = String(p.value);
-  slider.oninput = () => { p.value = +slider.value; value.textContent = String(+p.value.toPrecision(3)); };
-  row.append(name, slider, value);
-  panel.append(row);
+function drawSliders() {
+  panel.replaceChildren(...Object.entries(effect.params).map(([name, p]) => {
+    const row = document.createElement('label'), slider = document.createElement('input'), value = document.createElement('span');
+    Object.assign(slider, { type: 'range', min: p.min, max: p.max, step: (p.max - p.min) / 200, value: p.value });
+    value.textContent = String(p.value);
+    slider.oninput = () => { p.value = +slider.value; value.textContent = String(+p.value.toPrecision(3)); };
+    row.append(name, slider, value);
+    return row;
+  }));
 }
+drawSliders();
 
 // ---- what is on show; right-click or the keys change it, and it is remembered
 const shown = { text: !options.has('clean') && stored('hide text') === null, circles: !options.has('clean') && stored('hide circles') === null };
@@ -91,12 +94,18 @@ function show(what: 'text' | 'circles', on: boolean) {
 function applyShown() { hud.hidden = !shown.text; el('points').classList.toggle('bare', !shown.circles); }
 applyShown();
 
+/** Changes the effect in place, so the music, circles and tracking carry on. */
 function use(name: string) {
+  const next = EFFECTS.find(e => e.name === name);
+  if (!next || next === effect) return;
+  effect = next;
   localStorage.setItem('effect', name);
   const url = new URL(location.href);
   url.searchParams.delete('effect');
   history.replaceState(null, '', url);
-  location.reload();
+  drawSliders();
+  points.setRoles(effect.roles);
+  void start().catch(fail);
 }
 const setDemo = (on: boolean) => { demo = on; if (!on) objects.update('demo', [], 1); };
 const fullScreen = () => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
@@ -152,13 +161,21 @@ function demoObjects(t: number): Sighting[] {
   ];
 }
 
+let current: Engine | null = null, starts = 0;
 async function start() {
-  const engine = await Engine.create(canvas, effect);
+  const turn = ++starts, engine = await Engine.create(canvas, effect);
+  if (turn !== starts) { engine.destroy(); return; }          // another effect was chosen meanwhile
+  current?.destroy();
+  current = engine;
   let size = '', last = performance.now(), fps = 60, checked = 0;
-  let running = true;
-  void engine.lost.then(info => { running = false; console.warn('GPU connection lost, starting again:', info.message); setTimeout(() => void start().catch(fail), 1000); });
+  void engine.lost.then(info => {
+    if (current !== engine) return;                           // replaced on purpose
+    console.warn('GPU connection lost, starting again:', info.message);
+    current = null;
+    setTimeout(() => void start().catch(fail), 1000);
+  });
   const frame = (now: number) => {
-    if (!running) return;
+    if (current !== engine) return;
     requestAnimationFrame(frame);
     const dt = Math.min(0.1, (now - last) / 1000), t = now / 1000;
     last = now;

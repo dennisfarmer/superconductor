@@ -35,6 +35,9 @@ export class TestPoints {
 
   get count() { return this.points.size; }
 
+  /** For a new effect. Each point keeps its place in the list of roles. */
+  setRoles(roles: string[]) { this.roles = roles; for (const key of this.points.keys()) this.place(key); }
+
   clear() { for (const key of [...this.points.keys()]) this.remove(key); }
 
   /** Called every frame: hands the points to `objects` like any other source. */
