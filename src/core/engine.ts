@@ -1,6 +1,7 @@
 /** Runs one effect at a time: fixed-step physics, the effect's own drawing, then glow and the
  *  final picture. bench/README.md has the measurements behind each choice. */
 import type { Effect } from './effect.ts';
+import { Fluid } from './fluid.ts';
 import { bind, FULLSCREEN, fullscreenPass, LIGHT, lightTexture, shader } from './gpu.ts';
 import type { Shared, Simulation } from './gpu.ts';
 import type { TrackedObject } from './objects.ts';
@@ -13,7 +14,7 @@ const STEP = 1 / 120;
 const MAX_STEPS = 4;          // after a stall, drop time rather than fall further behind
 const GLOW_LEVELS = 5;
 const SCALE = 2 / 3;          // effects draw at this fraction of the canvas...
-const LOW_SCALE = 0.45;       // ...or this one, for scenes over the budget
+const LOW_SCALE = 0.45;       // ...or this one, for scenes and fluids over the budget
 const PARAM_BYTES = 256;
 
 export class Engine {
@@ -62,7 +63,7 @@ export class Engine {
     this.context.configure({ device, format, alphaMode: 'opaque' });
     const uniform = (size: number) => device.createBuffer({ size, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     this.shared = { device, world: uniform(WORLD_BYTES), params: uniform(PARAM_BYTES) };
-    this.sim = effect.kind === 'particles' ? new Particles(this.shared, effect, effect) : new Scene(this.shared, effect);
+    this.sim = effect.kind === 'particles' ? new Particles(this.shared, effect, effect) : effect.kind === 'fluid' ? new Fluid(this.shared, effect) : new Scene(this.shared, effect);
 
     const pass = (label: string, code: string, target: GPUTextureFormat) => {
       const module = shader(device, label, FULLSCREEN + code);
@@ -107,11 +108,11 @@ export class Engine {
   /** The canvas size in device pixels. */
   resize(w: number, h: number) { this.canvasSize = { w, h }; this.rebuild(); }
 
-  /** Particle effects drop particles; scenes drop resolution, with a gap so it can't flicker. */
+  /** Particle effects drop particles; the others drop resolution, with a gap so it can't flicker. */
   setQuality(quality: number) {
     this.quality = quality;
     this.sim.setQuality(quality);
-    if (this.effect.kind !== 'scene') return;
+    if (this.effect.kind === 'particles') return;
     const scale = quality < 0.6 ? LOW_SCALE : quality > 0.95 ? SCALE : this.scale;
     if (scale !== this.scale) { this.scale = scale; this.rebuild(); }
   }
@@ -128,7 +129,7 @@ export class Engine {
     const w = Math.max(64, Math.round(cw * this.scale)), h = Math.max(64, Math.round(ch * this.scale));
     this.sim.resize(w, h);
     const size = device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
-    device.queue.writeBuffer(size, 0, new Float32Array([cw, ch, ...(this.effect.kind === 'scene' ? [this.effect.look.glow, this.effect.look.saturation] : [0.35, 1])]));
+    device.queue.writeBuffer(size, 0, new Float32Array([cw, ch, ...(this.effect.kind === 'particles' ? [0.35, 1] : [this.effect.look.glow, this.effect.look.saturation])]));
     const level = (k: number) => lightTexture(device, w >> k, h >> k);
     const levels = Array.from({ length: GLOW_LEVELS }, (_, i) => i + 1);
     const down = levels.map(level), up = levels.slice(0, -1).map(level);

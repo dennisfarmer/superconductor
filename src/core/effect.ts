@@ -44,6 +44,23 @@ export type SceneEffect = Common & {
   layers: Layer[];
 };
 
+/** Water (or smoke, fire, lava) seen from above, carrying colour. Objects are solid and drag it along. */
+export type FluidEffect = Common & {
+  kind: 'fluid';
+  /** `fade`: how fast the colour goes, per second. `curl`: how strongly small whirls keep turning. */
+  params: { fade: Param; curl: Param };
+  /** Strength of the glow, and colour put back after bright light is rolled off (1: none). */
+  look: { glow: number; saturation: number };
+  /**  fn stir(p: vec2f, v: vec2f) -> vec2f   acceleration, TV pixels per second squared
+   *   fn drip(p: vec2f) -> vec4f             rgb: colour added per second. a: water added per second,
+   *                                          which pushes everything outward (negative: a drain)
+   *   fn look(p: vec2f, dye: vec4f, slope: vec2f, v: vec2f) -> vec3f   light at a TV pixel.
+   *       dye.a is the thickness, slope its gradient per TV pixel
+   *  A push that is the same all round does nothing in `stir`, as the water can't be squeezed: add
+   *  water in `drip`. `stir` and `look` can read the colour anywhere with `dyeAt(p)`. */
+  wgsl: string;
+};
+
 export type Layer = {
   name: string;
   instances: number;
@@ -54,4 +71,4 @@ export type Layer = {
   wgsl: string;
 };
 
-export type Effect = ParticleEffect | SceneEffect;
+export type Effect = ParticleEffect | SceneEffect | FluidEffect;

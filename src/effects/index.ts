@@ -4,8 +4,9 @@ import { aquariumBright } from './aquarium-bright.ts';
 import { aquarium } from './aquarium.ts';
 import { constellations } from './constellations.ts';
 import { ferrofluid } from './ferrofluid.ts';
+import { ink } from './ink.ts';
 import { loom } from './loom.ts';
 import { momentum } from './momentum.ts';
 import { singingSand } from './singing-sand.ts';
 
-export const EFFECTS: Effect[] = [momentum, aquarium, aquariumBright, singingSand, loom, constellations, ferrofluid];
+export const EFFECTS: Effect[] = [momentum, aquarium, aquariumBright, singingSand, loom, constellations, ferrofluid, ink];
