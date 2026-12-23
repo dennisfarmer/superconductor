@@ -4,10 +4,14 @@ import { aquariumBright } from './aquarium-bright.ts';
 import { aquarium } from './aquarium.ts';
 import { constellations } from './constellations.ts';
 import { ferrofluid } from './ferrofluid.ts';
+import { garden } from './garden.ts';
 import { ink } from './ink.ts';
 import { loom } from './loom.ts';
 import { momentum } from './momentum.ts';
 import { nightCity } from './night-city.ts';
 import { singingSand } from './singing-sand.ts';
 
-export const EFFECTS: Effect[] = [momentum, aquarium, aquariumBright, singingSand, loom, constellations, ferrofluid, ink, nightCity];
+export const EFFECTS: Effect[] = [
+  momentum, aquarium, aquariumBright, singingSand, loom, constellations, ferrofluid, ink, nightCity,
+  garden,
+];
