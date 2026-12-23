@@ -34,7 +34,7 @@ Playback app have to be off. The test song is `reference/audio/test.m4a`, which 
 | Right-click a circle | Remove it, or change what it **acts as** (food, predator, push, pull ...) |
 | Right-click elsewhere, Control-click, or `m` | Menu: everything, with its shortcut key |
 | `1` to `8` | Choose an effect from the current page; the music keeps playing |
-| `0` | Next page of effects, and back to the first after the last |
+| `0` | Shows the current page of effects; press again for the next ones. It starts over once the list fades |
 | `9` | View all: every effect with a picture. Click one, or press `9` again to close. The extras (rhythm_x, aquarium bright) are only here |
 | `t` / `r` | Hide the text / the circles (they still work) |
 | `l` | Preview of the LED strip under the table: its light on the floor, from the picture's edge |

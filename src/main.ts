@@ -115,17 +115,19 @@ applyShown();
 const KEYED = withKeys(PAGES);
 let page = pageOf(PAGES, effect), noticeTimer = 0;
 const pageName = () => `${KEYED[page].name} (page ${page + 1} of ${KEYED.length})`;
-/** Goes to the next page and shows what its keys do for a moment, even with the debug text hidden. */
+/** The first press shows the page of the effect that is playing, further ones go through the others. Once
+ *  the list has faded it starts over. Shown even with the debug text hidden. */
 function turnPage() {
-  page = nextPage(page, KEYED.length);
   const notice = el('notice');
+  if (!notice.hidden) page = nextPage(page, KEYED.length);
   notice.textContent = `${pageName()}\n\n${KEYED[page].effects.map((e, i) => `${i + 1}  ${e.name}`).join('\n')}\n\n0  next page\n9  view all`;
   notice.hidden = false;
   clearTimeout(noticeTimer);
-  noticeTimer = window.setTimeout(() => { notice.hidden = true; }, 3000);
+  noticeTimer = window.setTimeout(() => { hideNotice(); page = pageOf(PAGES, effect, page); }, 3000);
 }
+function hideNotice() { clearTimeout(noticeTimer); el('notice').hidden = true; }
 const overview = new Overview(el('overview'), PAGES, e => use(e.name));
-const viewAll = () => { closeMenu(); el('notice').hidden = true; overview.toggle(effect); };
+const viewAll = () => { closeMenu(); hideNotice(); overview.toggle(effect); };
 
 /** Changes the effect in place, so the music, circles and tracking carry on. */
 const ledPreview = new LedPreview(el<HTMLCanvasElement>('floor'), el('table'));
@@ -138,6 +140,7 @@ function showLeds(on: boolean) {
 showLeds(leds);
 
 function use(name: string) {
+  hideNotice();
   const next = EFFECTS.find(e => e.name === name);
   if (!next || next === effect) return;
   effect = next;
