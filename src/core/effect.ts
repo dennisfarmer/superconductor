@@ -74,6 +74,8 @@ export type FluidEffect = Common & {
    *   fn keep(p: vec2f, dye: vec4f, moved: vec2f) -> vec4f   the new values at p. `dye` is what the water
    *       brought here, `moved` where that was minus p, `F.dt` the seconds since the last frame */
   keep?: string;
+  /** false: objects only drag the water softly and it runs on under them. Otherwise they are solid. */
+  solid?: boolean;
 };
 
 /** A living network: agents walk, leave a trail, sense the trail ahead at three points and steer to

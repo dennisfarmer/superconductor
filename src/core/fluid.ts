@@ -53,12 +53,22 @@ fn at(g: vec2i) -> f32 { return select(0., textureLoad(pressure, g, 0).x, all(g 
 // objects are solid: the velocity there, and how solid it is
 fn solid(p: vec2f) -> vec3f {
   var s = vec3f(0.);
+  if (!SOLID) { return s; }
   for (var k = 0u; k < W.objectCount; k++) {
     let o = W.objects[k];
     let on = o.presence * (1. - smoothstep(o.radius - 12., o.radius + 4., distance(p, o.pos)));
     if (on > s.z) { s = vec3f(o.vel, on); }
   }
   return s;
+}
+// when they are not solid, moving ones drag the water along softly, with no edge
+fn dragged(p: vec2f, v: vec2f) -> vec2f {
+  var r = v;
+  for (var k = 0u; k < W.objectCount; k++) {
+    let o = W.objects[k]; let d = (p - o.pos) / max(o.radius, 1.); let fast = length(o.vel);
+    r = mix(r, o.vel, o.presence * exp(-dot(d, d) * .8) * min(1., fast / 400.) * min(1., F.dt * 9.));
+  }
+  return r;
 }`;
 
 export class Fluid implements Simulation {
@@ -103,7 +113,8 @@ export class Fluid implements Simulation {
 
     const pipe = (name: string, group: GPUBindGroupLayout, code: string) => device.createComputePipeline({
       layout: device.createPipelineLayout({ bindGroupLayouts: [group] }),
-      compute: { module: shader(device, `${effect.name} ${name}`, `${prelude(effect)}${HELPERS}${code}`) },
+      compute: { module: shader(device, `${effect.name} ${name}`, `${prelude(effect)}
+const SOLID = ${effect.solid !== false};${HELPERS}${code}`) },
     });
     const main = '@compute @workgroup_size(8, 8) fn main(@builtin(global_invocation_id) id: vec3u)';
     const WIDE_WGSL = `
@@ -129,6 +140,7 @@ ${main} {
   v += (finite(vec4f(stir(p, v), 0., 0.)).xy + curl) * F.dt;
   let s = solid(p);
   v = mix(v, s.xy, s.z);
+  if (!SOLID) { v = dragged(p, v); }
   v *= min(1., 5000. / max(length(v), 1.));
   textureStore(out, id.xy, vec4f(v, 0., 0.));
 }`),
