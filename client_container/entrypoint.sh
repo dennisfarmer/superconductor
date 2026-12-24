@@ -6,7 +6,7 @@
 # Environment:
 #   SC_WHERE          which music server, a name in addresses.toml
 #                     (default cluster; make client-docker passes docker)
-#   SC_SERVICES       which services to run (default "client midi atlas conduct";
+#   SC_SERVICES       which services to run (default "client midi composer conduct";
 #                     add describe to also start Ollama and the describe server)
 #   OLLAMA_URL        use this Ollama instead of the bundled one (e.g. http://host.docker.internal:11434)
 #   SC_OLLAMA_PORT    port of the bundled Ollama (default 11434)
@@ -28,14 +28,16 @@ if [ -n "${SC_SERVER_URL:-}" ]; then
     exit 1
 fi
 SC_WHERE=${SC_WHERE:-cluster}
-SC_SERVICES=${SC_SERVICES:-client midi atlas conduct}
+SC_SERVICES=${SC_SERVICES:-client midi composer conduct}
 SC_OLLAMA_PORT=${SC_OLLAMA_PORT:-11434}
 export SC_GATEWAY_BIND=${SC_GATEWAY_BIND:-0.0.0.0}
 export SC_GATEWAY_PORT=${SC_GATEWAY_PORT:-8080}
 DESCRIBE_MODEL=${DESCRIBE_MODEL:-qwen2.5vl:3b}
 SC=/opt/superconductor
 
-if ! mkdir -p /data/client /data/midi/songs /data/ollama /data/huggingface /data/ultralytics /data/run /data/atlas /data/web 2>/dev/null; then
+# the session of a volume from when this was named Atlas
+if [ -d /data/atlas ] && [ ! -e /data/composer ]; then mv /data/atlas /data/composer 2>/dev/null || true; fi
+if ! mkdir -p /data/client /data/midi/songs /data/ollama /data/huggingface /data/ultralytics /data/run /data/composer /data/web 2>/dev/null; then
     echo "/data is not writable: mount a volume (docker run -v sc-data:/data ...)" \
          "or bind a directory (singularity run --bind <dir>:/data ...)" >&2
     exit 1
@@ -51,7 +53,7 @@ export SC_SERVER_HTTP=$SC_HTTP
 export OLLAMA_URL=${OLLAMA_URL:-}
 
 pids=()      # every service, stopped together
-watched=()   # those whose exit stops the container (not Atlas: its Quit button stops just Atlas)
+watched=()   # those whose exit stops the container (not Composer: its Quit button stops just Composer)
 stop_all() {
     trap - EXIT INT TERM
     # SIGINT first: the client saves the object library on KeyboardInterrupt
@@ -181,16 +183,16 @@ if has midi; then
     pids+=($!); watched+=($!)
 fi
 
-# SuperConductor Atlas in SuperConductor mode: the engine is a sink (notes and drums to
+# SuperConductor Composer in SuperConductor mode: the engine is a sink (notes and drums to
 # client_midi), the app serves the page; the page reaches the engine through the
-# gateway at /engine. Both run in the Atlas folder (walker.toml, the presets).
-if has atlas; then
-    (cd "$SC/atlas" && exec python audio_engine/engine.py --sink superconductor \
+# gateway at /engine. Both run in the Composer folder (walker.toml, the presets).
+if has composer; then
+    (cd "$SC/composer" && exec python audio_engine/engine.py --sink superconductor \
         --client-midi http://localhost:9105 --sc-server "$SC_HTTP" --preset warm_piano \
-        --port 9104 > /data/run/atlas-engine.log 2>&1) &
+        --port 9104 > /data/run/composer-engine.log 2>&1) &
     pids+=($!)
-    (cd "$SC/atlas" && ATLAS_DATA=/data/atlas ATLAS_ENGINE_PUBLIC_URL=/engine \
-        exec python -m server.app --host 0.0.0.0 --port 9103 > /data/run/atlas.log 2>&1) &
+    (cd "$SC/composer" && COMPOSER_DATA=/data/composer COMPOSER_ENGINE_PUBLIC_URL=/engine \
+        exec python -m server.app --host 0.0.0.0 --port 9103 > /data/run/composer.log 2>&1) &
     pids+=($!)
 fi
 

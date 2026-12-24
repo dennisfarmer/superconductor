@@ -9,6 +9,7 @@ The release list keeps every version's commits. GHCR keeps those two images and 
 
 ## [Unreleased]
 
+- SuperConductor Atlas is now SuperConductor Composer: `make composer`, the folder `../superconductor_composer`, the branch `composer`, `SC_SERVICES="... composer ..."`, `COMPOSER_*` variables, and http://composer.localhost:8080 in the container. A session saved in the container moves over by itself.
 - Playback and input are two websockets. The client container connects to the server on `/stream/input`.
 - Where the music server is lives in `superconductor_client/addresses.toml`: this computer, the SSH tunnel, the cluster, and Docker. `make client` and `make audio` no longer ask and take no `--where`: they use `local` (localhost:9000), which is also where the SSH tunnel puts the cluster server. The `remote` entry and `make client-local`, `client-remote`, `audio-local`, `audio-remote`, `audio-cluster` and `conduct-remote` are gone (they were all localhost:9000). The container still picks `cluster`, `docker` or `docker-local` with `SC_WHERE`.
 - `make tunnel_server` opens the SSH tunnel for a client on the laptop (port 9000 only). `make tunnel_lh` opens it for client and server both on Lighthouse (9000 and 9100-9106). Both take `UNIQNAME=` and `NODE=` (default lh2300).
@@ -22,9 +23,9 @@ The release list keeps every version's commits. GHCR keeps those two images and 
 
 How images and releases work. The workflow file is `.github/workflows/release.yml` on this branch (`client`, the default branch). GitHub shows **Run workflow** for that file.
 
-**Actions** → **release** → **Run workflow** checks out the current `client`, `server`, and `atlas` commits. Pushing a branch does not build an image. Each `CHANGELOG.md` needs a `## [Unreleased]` section with at least one bullet; those bullets are the release notes. After it ships, move the bullets under a version heading on both branches.
+**Actions** → **release** → **Run workflow** checks out the current `client`, `server`, and `composer` commits. Pushing a branch does not build an image. Each `CHANGELOG.md` needs a `## [Unreleased]` section with at least one bullet; those bullets are the release notes. After it ships, move the bullets under a version heading on both branches.
 
-The release is `vX.Y.Z` (next patch, or minor/major if chosen on the button; the first is `v0.1.0`). The git tag points at the client commit. The notes and the `release.json` asset record the client, server, and atlas commits. The release list keeps every version. A later release moves the two release image tags; the dev tags stay until the next laptop push.
+The release is `vX.Y.Z` (next patch, or minor/major if chosen on the button; the first is `v0.1.0`). The git tag points at the client commit. The notes and the `release.json` asset record the client, server, and composer commits. The release list keeps every version. A later release moves the two release image tags; the dev tags stay until the next laptop push.
 
 | Image | Tag | Published by | Pull |
 |---|---|---|---|

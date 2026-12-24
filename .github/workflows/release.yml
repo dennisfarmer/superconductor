@@ -1,9 +1,9 @@
 # Cuts a release by hand. Actions → release → Run workflow (the button is on
 # the default branch, client). Pushing a branch does not run this.
 #
-# It takes the current client, server, and atlas commits, builds the two release
+# It takes the current client, server, and composer commits, builds the two release
 # images, and opens a GitHub Release. The git tag points at the client commit.
-# The notes and the release.json asset name the server commit and the atlas
+# The notes and the release.json asset name the server commit and the composer
 # commit baked into the client image. Unreleased bullets in CHANGELOG.md on
 # client and on server become those notes. The release list keeps every
 # version's commits.
@@ -44,7 +44,7 @@ jobs:
     outputs:
       client_sha: ${{ steps.meta.outputs.client_sha }}
       server_sha: ${{ steps.meta.outputs.server_sha }}
-      atlas_sha: ${{ steps.meta.outputs.atlas_sha }}
+      composer_sha: ${{ steps.meta.outputs.composer_sha }}
       tag: ${{ steps.meta.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
@@ -57,8 +57,8 @@ jobs:
           path: server
       - uses: actions/checkout@v4
         with:
-          ref: atlas
-          path: atlas
+          ref: composer
+          path: composer
       - name: Version, notes, and commits
         id: meta
         env:
@@ -92,7 +92,7 @@ jobs:
           server_notes = unreleased("server/CHANGELOG.md")
           client_sha = subprocess.check_output(["git", "-C", "client", "rev-parse", "HEAD"], text=True).strip()
           server_sha = subprocess.check_output(["git", "-C", "server", "rev-parse", "HEAD"], text=True).strip()
-          atlas_sha = subprocess.check_output(["git", "-C", "atlas", "rev-parse", "HEAD"], text=True).strip()
+          composer_sha = subprocess.check_output(["git", "-C", "composer", "rev-parse", "HEAD"], text=True).strip()
 
           def gh_lines(url, jq):
               result = subprocess.run(
@@ -136,7 +136,7 @@ jobs:
               "",
               f"- client `{client_sha}`",
               f"- server `{server_sha}`",
-              f"- atlas `{atlas_sha}` (baked into the client image)",
+              f"- composer `{composer_sha}` (baked into the client image)",
               "",
               "Images this release publishes:",
               "",
@@ -159,17 +159,17 @@ jobs:
               "tag": tag,
               "client": {"branch": "client", "sha": client_sha},
               "server": {"branch": "server", "sha": server_sha},
-              "atlas": {"branch": "atlas", "sha": atlas_sha},
+              "composer": {"branch": "composer", "sha": composer_sha},
               "images": {"client": client_image, "server": server_image},
           }, indent=2) + "\n")
           out = pathlib.Path(os.environ["GITHUB_OUTPUT"])
           out.write_text(
-              f"client_sha={client_sha}\nserver_sha={server_sha}\natlas_sha={atlas_sha}\ntag={tag}\n"
+              f"client_sha={client_sha}\nserver_sha={server_sha}\ncomposer_sha={composer_sha}\ntag={tag}\n"
           )
           print(f"release {tag}")
           print(f"client {client_sha}")
           print(f"server {server_sha}")
-          print(f"atlas  {atlas_sha}")
+          print(f"composer  {composer_sha}")
           PY
       - uses: actions/upload-artifact@v4
         with:
@@ -188,8 +188,8 @@ jobs:
           path: client
       - uses: actions/checkout@v4
         with:
-          ref: ${{ needs.prepare.outputs.atlas_sha }}
-          path: atlas
+          ref: ${{ needs.prepare.outputs.composer_sha }}
+          path: composer
       - name: Free disk space
         run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
       - uses: docker/setup-buildx-action@v3
@@ -204,7 +204,7 @@ jobs:
           file: client/client_container/Dockerfile
           platforms: linux/amd64
           build-contexts: |
-            atlas=atlas
+            composer=composer
           push: true
           tags: ghcr.io/dennisfarmer/superconductor_client:client
           provenance: false

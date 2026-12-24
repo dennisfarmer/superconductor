@@ -13,7 +13,7 @@ base_prompt = "ambient electronic"
 base_weight = 0.3             # style weight of the base prompt; the Other tab can leave it out
 credits = 3                   # blocks the server stays ahead of playback (~latency: 3 x 200ms)
 update_interval = 0.25        # seconds between recipe / control updates
-midi_port = 9105              # client_midi: other programs (e.g. SuperConductor Atlas) POST NOTES / DRUMS
+midi_port = 9105              # client_midi: other programs (e.g. SuperConductor Composer) POST NOTES / DRUMS
                               # patterns here, forwarded to the server (0 = off)
 
 [tracking]
@@ -80,15 +80,15 @@ host = "0.0.0.0"              # every interface, so the login node can reach thi
 objects = "http://localhost:8080"
 midi_player = "http://midi.localhost:8080"
 describe = "http://describe.localhost:8080"
-atlas = "http://atlas.localhost:8080"
-atlas_engine = "http://atlas.localhost:8080/engine"
+composer = "http://composer.localhost:8080"
+composer_engine = "http://composer.localhost:8080/engine"
 conduct = "http://localhost:8080/conduct"
 
 [services]
 # other SuperConductor programs, listed (with whether they're up) on the objects page's Services tab
 midi_player_url = "http://localhost:9101"   # superconductor_client/midi/, `make player`
-atlas_url = "http://localhost:9103"         # SuperConductor Atlas (started by the entrypoint)
-atlas_engine_url = "http://localhost:9104"  # its audio engine (control API)
+composer_url = "http://localhost:9103"         # SuperConductor Composer (started by the entrypoint)
+composer_engine_url = "http://localhost:9104"  # its audio engine (control API)
 conduct_url = "http://127.0.0.1:9102"       # MediaPipe conducting (started by the entrypoint)
 
 [mapping]

@@ -1,6 +1,6 @@
 # MIDI message protocol (client_midi)
 
-How another program (a MIDI file player, SuperConductor Atlas, a controller, ...) gives
+How another program (a MIDI file player, SuperConductor Composer, a controller, ...) gives
 SuperConductor's music model its **NOTES** and **DRUMS** input. The SuperConductor
 client keeps providing the prompts, so it decides *what it sounds like*. Your program
 decides *which pitches and when*, and *when drum hits happen*.

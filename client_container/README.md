@@ -6,7 +6,7 @@ Singularity runs this image on lh2300. Docker builds the image. A note on runnin
 
 ## Open these
 
-The gateway is the only port the browser uses. Open these on the laptop, through the port 8080 tunnel. `server.localhost` is the gateway name for the music server, on that same port. `midi.localhost`, `atlas.localhost`, and `describe.localhost` are the same kind of name. Chrome, Edge, and Firefox send `*.localhost` to this machine. Tracking has to be opened as `localhost`, not a `*.localhost` name, because the browser will only share the camera with `localhost`.
+The gateway is the only port the browser uses. Open these on the laptop, through the port 8080 tunnel. `server.localhost` is the gateway name for the music server, on that same port. `midi.localhost`, `composer.localhost`, and `describe.localhost` are the same kind of name. Chrome, Edge, and Firefox send `*.localhost` to this machine. Tracking has to be opened as `localhost`, not a `*.localhost` name, because the browser will only share the camera with `localhost`.
 
 | Page | On the laptop |
 |---|---|
@@ -14,7 +14,7 @@ The gateway is the only port the browser uses. Open these on the laptop, through
 | Prompts | http://localhost:8080/prompts |
 | Conducting | http://localhost:8080/conduct/ |
 | MIDI player | http://midi.localhost:8080 |
-| Atlas | http://atlas.localhost:8080 |
+| Composer | http://composer.localhost:8080 |
 | Describe | http://describe.localhost:8080/health |
 | Tempo View | http://server.localhost:8080/tempo |
 | Conductor | http://server.localhost:8080/conduct |
@@ -25,18 +25,18 @@ The gateway is the only port the browser uses. Open these on the laptop, through
 
 ## What starts
 
-Each service listens on 127.0.0.1. Caddy on 8080 forwards by hostname. `client_container/entrypoint.sh` starts them. `SC_SERVICES` defaults to `client midi atlas conduct`. Add `describe` to that list to start Ollama and the describe server.
+Each service listens on 127.0.0.1. Caddy on 8080 forwards by hostname. `client_container/entrypoint.sh` starts them. `SC_SERVICES` defaults to `client midi composer conduct`. Add `describe` to that list to start Ollama and the describe server.
 
 | Service | Port |
 |---|---|
 | Client (Tracking, Prompts, client_midi) | 9100, 9105 |
 | Describe server, Ollama, and the SVGen icon model | 9106, 11434 |
 | MIDI player | 9101 |
-| Atlas app, Atlas engine | 9103, 9104 |
+| Composer app, Composer engine | 9103, 9104 |
 | Conducting | 9102 |
 | Gateway | 8080 |
 
-Writable files go under `/data`: the object library (`/data/client/library`), uploaded MIDI files, Atlas's session, and logs in `/data/run`. The image itself is read-only. It already contains the vision weights (`qwen2.5vl:3b` under `/opt/models/ollama`) and the parameter-icon weights (SVGen's Qwen2.5-3B under `/opt/models/svgen`). A `/data/ollama` that already has models is used instead of the copy in the image. Descriptions ask Ollama to drop the vision model when they finish (`--keep_alive 0`), so an icon can use the same GPU.
+Writable files go under `/data`: the object library (`/data/client/library`), uploaded MIDI files, Composer's session, and logs in `/data/run`. The image itself is read-only. It already contains the vision weights (`qwen2.5vl:3b` under `/opt/models/ollama`) and the parameter-icon weights (SVGen's Qwen2.5-3B under `/opt/models/svgen`). A `/data/ollama` that already has models is used instead of the copy in the image. Descriptions ask Ollama to drop the vision model when they finish (`--keep_alive 0`), so an icon can use the same GPU.
 
 ## Build a new image
 
@@ -49,7 +49,7 @@ These are the four images. Pushing a branch does not build one.
 | Client dev | `ghcr.io/dennisfarmer/superconductor_client:client-dev` | `make image-push` on a laptop | `make sif-dev` |
 | Server dev | `ghcr.io/dennisfarmer/superconductor_server:server-dev` | `make image-push` in the server checkout | `make sif-dev` in the server checkout |
 
-**Release.** The workflow GitHub shows is the one on the `client` branch. It takes the current `client`, `server`, and `atlas` commits, builds both release images, and opens a GitHub Release. The tag points at the client commit. The notes and the `release.json` asset name the server commit and the atlas commit in the client image. Before pressing the button, add bullets under `## [Unreleased]` in `CHANGELOG.md` on both branches; those sections are the release notes. The version defaults to the next patch (`v0.1.0` the first time). The build takes about 10–20 minutes. On lh2300, `make sif` in each checkout pulls the new release tags.
+**Release.** The workflow GitHub shows is the one on the `client` branch. It takes the current `client`, `server`, and `composer` commits, builds both release images, and opens a GitHub Release. The tag points at the client commit. The notes and the `release.json` asset name the server commit and the composer commit in the client image. Before pressing the button, add bullets under `## [Unreleased]` in `CHANGELOG.md` on both branches; those sections are the release notes. The version defaults to the next patch (`v0.1.0` the first time). The build takes about 10–20 minutes. On lh2300, `make sif` in each checkout pulls the new release tags.
 
 The release list keeps every version's commits. A new release moves the two release tags. The two dev tags stay until the next `make image-push`. `make client-singularity` pulls `:client` when `superconductor_client.sif` is absent, and leaves a file that is already there. `make sif` pulls again.
 
@@ -95,7 +95,7 @@ To play the music on this machine's speakers, from a checkout with the conda env
 | Variable | Default | |
 |---|---|---|
 | `SC_WHERE` | `cluster` | Which entry in `superconductor_client/addresses.toml`. `make client-singularity` uses `cluster`. |
-| `SC_SERVICES` | `client midi atlas conduct` | Which services to start. Add `describe` for Ollama and the describe server. |
+| `SC_SERVICES` | `client midi composer conduct` | Which services to start. Add `describe` for Ollama and the describe server. |
 | `OLLAMA_URL` | the Ollama in the image | Another Ollama, for example `http://host.docker.internal:11434` |
 | `DESCRIBE_MODEL` | `qwen2.5vl:3b` | Describe server's vision model. The image already has this one. A different name is pulled into `/data/ollama` on a machine that has internet. |
 | `SC_OLLAMA_PORT` | `11434` | Port of the Ollama in the image |

@@ -7,7 +7,7 @@ e.g. /conduct, go here too):
     http://localhost:9100/prompts   Prompts (MusicCoCa)
 
 The prompts page shows parameters (knobs added there, and prompts other
-services send, such as Atlas drums), the config base prompt on the Other tab,
+services send, such as Composer drums), the config base prompt on the Other tab,
 and every object the app knows, with its
 picture, id, name, description, instrument and trigger, plus the combos
 (objects that play something else together). All of it is edited there;

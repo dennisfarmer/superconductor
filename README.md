@@ -6,7 +6,7 @@ SuperConductor will be an interactive human-AI music co-creating system where th
 
 # Getting Started
 
-If running either the client or the server on Lighthouse, you will want to first open an ssh tunnel with one of the commands listed below, depending on where the client and server processes are located. The ports are the same between running locally and via the cluster so once the tunnel is open you can run the same commands for all these situations (with `atlas` also running either on laptop or lighthouse, again due to using same ports either way):
+If running either the client or the server on Lighthouse, you will want to first open an ssh tunnel with one of the commands listed below, depending on where the client and server processes are located. The ports are the same between running locally and via the cluster so once the tunnel is open you can run the same commands for all these situations (with `composer` also running either on laptop or lighthouse, again due to using same ports either way):
 - client and server on laptop
 - client on laptop, server on lighthouse
 - client and server on lighthouse
@@ -24,8 +24,8 @@ The processes listen on every interface of `lh2300`, so the login node connects 
 # 9100 Tracking and Prompts
 # 9101 MIDI player
 # 9102 Conducting
-# 9103 Atlas
-# 9104 Atlas engine
+# 9103 Composer
+# 9104 Composer engine
 # 9105 client_midi
 # 9106 Describe
 ssh -N \
@@ -46,7 +46,7 @@ ssh -N \
 ssh -N -L 9000:lh2300:9000 YOUR_UNIQNAME@lighthouse.arc-ts.umich.edu
 ```
 
-### Setup for `client`, `server`, optional `atlas`
+### Setup for `client`, `server`, optional `composer`
 
 Note: whenever updates are made, simply run `git pull` because the `make client`, `make server`, etc. automatically detect changes and re-run the environment setup idempotently, so running setup once is the same as running it multiple times.
 
@@ -63,8 +63,8 @@ On lighthouse:
 cd /scratch/aimusic_project_root/aimusic_project/shared_data/superconductor_client
 # server
 cd /scratch/aimusic_project_root/aimusic_project/shared_data/superconductor_server
-# atlas
-cd /scratch/aimusic_project_root/aimusic_project/shared_data/superconductor_atlas
+# composer
+cd /scratch/aimusic_project_root/aimusic_project/shared_data/superconductor_composer
 ```
 
 Start the server..
@@ -83,14 +83,14 @@ make client
 # make client DESCRIBE=1
 ```
 
-Optionally also start this atlas web app. For now this can control notes and drums by sending messages to client to be forwarded to server. Later this functionality will be replaced by things that are cooler than knobs and buttons!
+Optionally also start this composer web app. For now this can control notes and drums by sending messages to client to be forwarded to server. Later this functionality will be replaced by things that are cooler than knobs and buttons!
 ```bash
 # runs idempotent setup automatically
-cd ../superconductor_atlas
-make atlas
+cd ../superconductor_composer
+make composer
 ```
 
-Here is a table of the different web application views, which can be opened in a web browser after starting the client/server/atlas stack (and opening the ssh tunnel if using lighthouse).
+Here is a table of the different web application views, which can be opened in a web browser after starting the client/server/composer stack (and opening the ssh tunnel if using lighthouse).
 
 | Page | URL |
 |---|---|
@@ -98,7 +98,7 @@ Here is a table of the different web application views, which can be opened in a
 | Prompts | http://localhost:9100/prompts |
 | Conducting | http://localhost:9102 |
 | MIDI player | http://localhost:9101 |
-| Atlas | http://localhost:9103 |
+| Composer | http://localhost:9103 |
 | Tempo View | http://localhost:9000/tempo |
 | Conductor | http://localhost:9000/conduct |
 | Playback | ws://localhost:9000/stream/playback |
@@ -107,7 +107,7 @@ Here is a table of the different web application views, which can be opened in a
 
 ## Making a release
 
-probably ask AI to do it, but the idea is tagged commit with v0.1.0, then run the workflow to create the singularity images, then create a release using the tagged commits to `client`, `server`, and `atlas` branches, along with the images at the fixed urls.
+probably ask AI to do it, but the idea is tagged commit with v0.1.0, then run the workflow to create the singularity images, then create a release using the tagged commits to `client`, `server`, and `composer` branches, along with the images at the fixed urls.
 
 Images this release publishes:
 

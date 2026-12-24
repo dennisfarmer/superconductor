@@ -219,7 +219,7 @@ class CollabFrontend:
         self._view_scores, self._view_scores_key = {}, None  # id -> IdentityRegistry.view_scores
         self._last_publish = 0.0
         self._alive = {}  # service key -> its last probe (None: no answer), for the Services tab
-        self._atlas = _find_atlas({}, search=False)  # key -> (url, answer); found again on every probe
+        self._composer = _find_composer({}, search=False)  # key -> (url, answer); found again on every probe
         if self.panel is not None:
             threading.Thread(target=self._probe_services, daemon=True).start()
 
@@ -420,7 +420,7 @@ class CollabFrontend:
             self._request_icon(f"knob:{id}", knob.get("prompt") or "")
 
     def _parameter_cards(self, busy, in_view):
-        """prompts-page knobs, then prompts arriving from other services (Atlas drums, ...)"""
+        """prompts-page knobs, then prompts arriving from other services (Composer drums, ...)"""
         cards = []
         for knob in self.knobs:
             param = next((p for p in self.mapper.parameters if p.knob == knob["id"]), None)
@@ -436,7 +436,7 @@ class CollabFrontend:
                 "svg": svg, "svg_rev": knob.get("svg_rev") or 0,
                 "drawing": key in busy, "error": self._icon_errors.get(key),
             })
-        cards += service_cards(self.atlas_prompts(), self.service_icons, busy, self._icon_errors)
+        cards += service_cards(self.composer_prompts(), self.service_icons, busy, self._icon_errors)
         return cards
 
     def _combo_name(self, combo):
@@ -674,7 +674,7 @@ class CollabFrontend:
         rows.append({"task": "Music", **music})
         return rows
 
-    # path each service is probed at (GET) for the Services tab; Atlas is found by _find_atlas
+    # path each service is probed at (GET) for the Services tab; Composer is found by _find_composer
     PROBES = {"server": "/tempo/status", "client_midi": "/status", "describe": "/health",
               "midi_player": "/api/state", "conduct": "/api/stats"}
 
@@ -693,17 +693,17 @@ class CollabFrontend:
             else self.cfg.get("describe", {}).get("server_url", "http://localhost:9106"),
             "midi_player": svc.get("midi_player_url", "http://localhost:9101"),
             "conduct": svc.get("conduct_url"),
-            "atlas": self._atlas["atlas"][0], "atlas_engine": self._atlas["atlas_engine"][0],
+            "composer": self._composer["composer"][0], "composer_engine": self._composer["composer_engine"][0],
         }
 
     def _probe_services(self):
         """every 2 s, which services answer (in a thread, so a slow one can't stall the camera loop)"""
         while True:
-            self._atlas = _find_atlas(self.cfg.get("services", {}))
+            self._composer = _find_composer(self.cfg.get("services", {}))
             urls = self._service_urls()
             alive = {key: _probe(urls[key].rstrip("/") + path)
                      for key, path in self.PROBES.items() if urls.get(key)}
-            self._alive = {**alive, **{key: answer for key, (_, answer) in self._atlas.items()}}
+            self._alive = {**alive, **{key: answer for key, (_, answer) in self._composer.items()}}
             time.sleep(2)
 
     def services(self):
@@ -735,12 +735,12 @@ class CollabFrontend:
             return {"name": name, "started": started, "base": shown, "up": up, "note": note,
                     "endpoints": [{"method": m, "url": u if "://" in u else shown + u} for m, u in endpoints]}
 
-        engine = alive.get("atlas_engine") or {}
+        engine = alive.get("composer_engine") or {}
         if engine.get("sink") == "superconductor":
-            atlas_note = (f"sending notes/drums to {engine.get('client_midi')}"
+            composer_note = (f"sending notes/drums to {engine.get('client_midi')}"
                           + (" (connected)" if engine.get("connected") else " (client not connected)"))
         else:
-            atlas_note = "standalone: plays through its own speakers" if engine else ""
+            composer_note = "standalone: plays through its own speakers" if engine else ""
         located = where(self.place.direct.http, self.magenta.info if self.magenta is not None else None)
         server_note = self.place.description + (f" {located}." if located else "")
         rows = [
@@ -752,7 +752,7 @@ class CollabFrontend:
                 [("page", "/prompts"), ("GET", "/api/objects")]),
             row("client_midi", "client_midi (this app)", "superconductor_client: make client",
                 [("GET", "/status"), ("GET", "/input"), ("POST", "/pattern")],
-                "note sources (Atlas, MIDI player) POST patterns here"),
+                "note sources (Composer, MIDI player) POST patterns here"),
             row("describe", "Describe server", "superconductor_client/describe/: make describe",
                 [("GET", "/health"), ("POST", "/describe"), ("POST", "/instrument"), ("POST", "/name"),
                  ("POST", "/svg")],
@@ -764,10 +764,10 @@ class CollabFrontend:
             row("midi_player", "MIDI player", "superconductor_client/midi/: make player",
                 [("page", "/"), ("GET", "/api/state"), ("POST", "/api/play"), ("POST", "/api/stop"),
                  ("POST", "/api/upload"), ("POST", "/api/settings")]),
-            row("atlas", "Atlas app", "superconductor_atlas: make run", [("page", "/")]),
-            row("atlas_engine", "Atlas engine", "started by Atlas's make run",
+            row("composer", "Composer app", "superconductor_composer: make run", [("page", "/")]),
+            row("composer_engine", "Composer engine", "started by Composer's make run",
                 [("GET", "/status"), ("POST", "/timeline"), ("POST", "/release"), ("POST", "/style"),
-                 ("POST", "/settings"), ("POST", "/mix")], atlas_note),
+                 ("POST", "/settings"), ("POST", "/mix")], composer_note),
         ]
         return [r for r in rows if r]
 
@@ -834,8 +834,8 @@ class CollabFrontend:
                     param.identity = None
                 self.calibration.start()
 
-    def atlas_prompts(self):
-        """style prompts set by SuperConductor Atlas (client_midi POST /prompts, e.g. the
+    def composer_prompts(self):
+        """style prompts set by SuperConductor Composer (client_midi POST /prompts, e.g. the
         Drums page's {"drums": 0..1})"""
         return self.magenta.prompts if self.magenta else {}
 
@@ -855,13 +855,13 @@ class CollabFrontend:
         return [{"id": "base", "prompt": prompt, "value": weight, "enabled": self._base_on()}]
 
     def recipe(self):
-        """style weights sent to MRT2: base prompt, test beat, objects, combos and Atlas"""
+        """style weights sent to MRT2: base prompt, test beat, objects, combos and Composer"""
         music = self.cfg["music"]
         weight = music["base_weight"] if self._base_on() else 0.0
         recipe = self.mapper.recipe(music["base_prompt"], weight)
         if self.settings["test_beat"]:  # always-on test sound (checkbox on the objects page)
             recipe[TEST_BEAT] = recipe.get(TEST_BEAT, 0.0) + 1.0
-        for prompt, weight in self.atlas_prompts().items():
+        for prompt, weight in self.composer_prompts().items():
             recipe[prompt] = recipe.get(prompt, 0.0) + weight
         return recipe
 
@@ -876,8 +876,8 @@ class CollabFrontend:
             rows.append((music["base_prompt"], "base", music["base_weight"], (200, 200, 200)))
         if self.settings["test_beat"]:
             rows.append((TEST_BEAT, "test beat", 1.0, (120, 200, 255)))
-        for prompt, weight in self.atlas_prompts().items():
-            rows.append((prompt, "atlas", weight, (80, 180, 255)))
+        for prompt, weight in self.composer_prompts().items():
+            rows.append((prompt, "composer", weight, (80, 180, 255)))
         for param in self.mapper.parameters:
             combo = self.mapper.combo_for(param.identity) if isinstance(param.identity, int) else None
             if param.identity is None and param.owner and param.owner.startswith("#"):
@@ -1080,7 +1080,7 @@ class CollabFrontend:
                     # status flowing
                     if self.magenta is not None:
                         self.magenta.poll_stats()
-                        self.send()  # Atlas's prompts reach MRT2 without a camera page too
+                        self.send()  # Composer's prompts reach MRT2 without a camera page too
                     self.apply_panel_actions()
                     self.apply_describe_results()
                     self.publish_panel(time.time())
@@ -1166,18 +1166,18 @@ def _listening_ports(marker):
                    if line.startswith("n") and line.rsplit(":", 1)[-1].isdigit()})
 
 
-def _find_atlas(svc, search=True):
-    """{"atlas": (url, answer), "atlas_engine": (url, answer)}; answer None: not running.
+def _find_composer(svc, search=True):
+    """{"composer": (url, answer), "composer_engine": (url, answer)}; answer None: not running.
 
     `jac start` takes the next free port when its own is in use (e.g. 8769 for 9103), so the
-    ports Atlas's processes listen on are tried along with the configured ones, and a port
-    counts only if it answers like Atlas: its functions in /openapi.json, the engine's /status
+    ports Composer's processes listen on are tried along with the configured ones, and a port
+    counts only if it answers like Composer: its functions in /openapi.json, the engine's /status
     fields. With search=False, just the configured URLs, not running."""
     found = {}
     for key, default, marker, path, check in (
-            ("atlas", "http://localhost:9103", "jac start main.jac", "/openapi.json",
+            ("composer", "http://localhost:9103", "jac start main.jac", "/openapi.json",
              lambda a: {"/function/explore", "/function/set_tempo"} <= set(a.get("paths", {}))),
-            ("atlas_engine", "http://localhost:9104", "audio_engine/engine.py", "/status",
+            ("composer_engine", "http://localhost:9104", "audio_engine/engine.py", "/status",
              lambda a: {"realtime_budget_ms", "style_layers"} <= set(a))):
         url = svc.get(f"{key}_url", default).rstrip("/")
         found[key] = (url, None)
@@ -1188,7 +1188,7 @@ def _find_atlas(svc, search=True):
         for base in candidates:
             answer = _probe(base + path)
             if answer and check(answer):
-                found[key] = (base, {} if key == "atlas" else answer)
+                found[key] = (base, {} if key == "composer" else answer)
                 break
     return found
 

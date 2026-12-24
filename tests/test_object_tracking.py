@@ -430,12 +430,12 @@ def test_parameter_knobs_and_service_icons_survive_restart():
         assert again.load_icons()["drums"].startswith("<svg")
 
 
-def test_service_cards_include_atlas_drums_and_skip_zero_weights():
+def test_service_cards_include_composer_drums_and_skip_zero_weights():
     cards = service_cards({"drums": 0.4, "quiet": 0, "": 1, "pad": "0.2"},
                           icons={"drums": "<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>"})
     by = {c["prompt"]: c for c in cards}
     assert set(by) == {"drums", "pad"}
-    assert by["drums"]["service"] == "Atlas" and by["drums"]["editable"] is False
+    assert by["drums"]["service"] == "Composer" and by["drums"]["editable"] is False
     assert by["drums"]["id"] == "svc:drums" and by["drums"]["value"] == 0.4
     assert by["drums"]["svg"].startswith("<svg") and by["drums"]["svg_rev"]
     assert by["pad"]["service"] == "external" and by["pad"]["svg"] is None

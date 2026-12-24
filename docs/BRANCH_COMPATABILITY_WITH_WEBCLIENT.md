@@ -11,13 +11,13 @@ The web client (camera, view and sound in the browser; container in `client_cont
 
 **For now:** nothing; they listen on every interface on lh2300. The client, client_midi and the gateway's other services already listen on 127.0.0.1 only.
 
-### `atlas`
+### `composer`
 
-SuperConductor Atlas (ported to Python + TypeScript) is in the image, in SuperConductor mode. Changed on the `atlas` branch for it:
+SuperConductor Composer (ported to Python + TypeScript) is in the image, in SuperConductor mode. Changed on the `composer` branch for it:
 - **Mode:** `python -m server.app --local` (passed by `make run-local` / `start-local`); without it, SuperConductor mode. The session view has `local`. In SuperConductor mode the page hides the engine restart button, the LLM switch and "Describe this path", and the server refuses `restart_engine`, `set_llm` and `describe` (the restart started the local Magenta engine, which isn't in the image, and wrote `logs/` and `.run/` in the app folder).
-- **`ATLAS_ENGINE_PUBLIC_URL`:** where the page reaches the engine (it sends timelines and reads `/status` itself), default `ATLAS_ENGINE_URL`. The container sets `/engine`; the gateway sends `atlas.localhost:8080/engine/*` to the engine.
+- **`COMPOSER_ENGINE_PUBLIC_URL`:** where the page reaches the engine (it sends timelines and reads `/status` itself), default `COMPOSER_ENGINE_URL`. The container sets `/engine`; the gateway sends `composer.localhost:8080/engine/*` to the engine.
 
-Already as needed: the sink imports no MLX / magenta-rt / sounddevice; the engine listens on 127.0.0.1 and the app takes `--host`; the session goes to `ATLAS_DATA` (`/data/atlas`).
+Already as needed: the sink imports no MLX / magenta-rt / sounddevice; the engine listens on 127.0.0.1 and the app takes `--host`; the session goes to `COMPOSER_DATA` (`/data/composer`).
 
 ### `client`
 

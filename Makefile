@@ -31,10 +31,10 @@
 #   make -C superconductor_client/describe pull-svg   download that icon model into the HF cache
 #   make midi         MIDI player (superconductor_client/midi/): plays .mid files through the running client's
 #                     notes input, page on http://localhost:9101
-#   make atlas        SuperConductor Atlas (../superconductor_atlas, its make atlas): engine as the
+#   make composer     SuperConductor Composer (../superconductor_composer, its make composer): engine as the
 #                     running client's note / drum source, page on http://localhost:9103; stop it
-#                     with make -C ../superconductor_atlas stop
-#   make worktrees    server, atlas, playback, touchdesigner and graphics into the sibling folders.
+#                     with make -C ../superconductor_composer stop
+#   make worktrees    server, composer, playback, touchdesigner and graphics into the sibling folders.
 #                     describe, conducting and midi live in this checkout.
 #   make conduct      conducting page (superconductor_client/conducting/): browser
 #                     hand tracking sets the MRT2 server's tempo, page on http://localhost:9102;
@@ -50,7 +50,7 @@
 #   make test         unit tests: tracking / library / combos, the web client, tracker_js
 #
 # Container (camera, view and sound in the browser; see client_container/README.md):
-#   make image        build the linux/amd64 dev image from this checkout and the atlas
+#   make image        build the linux/amd64 dev image from this checkout and the composer
 #                     worktree; make image-push sends it to :client-dev
 #   make sif          on lh2300: pull the release image again (:client).
 #                     This, and the singularity targets below, source
@@ -94,14 +94,14 @@ GPU_SINGULARITY := $(if $(GPU),--env CUDA_DEVICE_ORDER=PCI_BUS_ID --env CUDA_VIS
 # set DESCRIBE=1 to install and start the describe server with the client
 DESCRIBE ?=
 DESCRIBE_MODEL ?= qwen2.5vl:3b
-SC_SERVICES ?= client midi atlas conduct
+SC_SERVICES ?= client midi composer conduct
 ifneq ($(DESCRIBE),)
 SC_SERVICES := $(SC_SERVICES) describe
 endif
 SERVER_DIR := ../superconductor_server
 DESCRIBE_DIR := superconductor_client/describe
 MIDI_DIR := superconductor_client/midi
-ATLAS_DIR := ../superconductor_atlas
+COMPOSER_DIR := ../superconductor_composer
 CONDUCTING_DIR := ../superconductor_conducting
 CONDUCT_DIR := superconductor_client/conducting
 PLAYBACK_DIR := ../superconductor_playback
@@ -128,7 +128,7 @@ SC_DATA ?= /scratch/aimusic_project_root/aimusic_project/shared_data/sc_data_$(U
 # Loads Singularity, sets the cache and ghcr.io login, then returns.
 SINGULARITY_SETUP := /scratch/aimusic_project_root/aimusic_project/shared_data/.singularity/singularity-setup.sh
 
-.PHONY: setup setup-stamp ensure-setup worktrees server server-singularity describe midi atlas conduct playback touchdesigner client tunnel_server tunnel_lh vision test check-env audio web-deps web-model \
+.PHONY: setup setup-stamp ensure-setup worktrees server server-singularity describe midi composer conduct playback touchdesigner client tunnel_server tunnel_lh vision test check-env audio web-deps web-model \
 	image image-push sif sif-dev client-singularity client-singularity-dev
 
 # macOS: sc_env from environment.yml, created if it is missing.
@@ -207,7 +207,7 @@ ensure-setup:
 worktrees:
 	@git fetch origin
 	@test -e $(SERVER_DIR) || git worktree add $(SERVER_DIR) server
-	@test -e $(ATLAS_DIR) || git worktree add $(ATLAS_DIR) atlas
+	@test -e $(COMPOSER_DIR) || git worktree add $(COMPOSER_DIR) composer
 	@test -e $(CONDUCTING_DIR) || git worktree add $(CONDUCTING_DIR) tempo-live-conductor
 	@test -e $(PLAYBACK_DIR) || git worktree add $(PLAYBACK_DIR) playback
 	@test -e $(TOUCHDESIGNER_DIR) || git worktree add $(TOUCHDESIGNER_DIR) touchdesigner
@@ -230,8 +230,8 @@ describe:
 midi:
 	$(GPU_ENV) $(MAKE) -C $(MIDI_DIR) player ENV_NAME=$(ENV_NAME)
 
-atlas:
-	$(GPU_ENV) $(MAKE) -C $(ATLAS_DIR) atlas
+composer:
+	$(GPU_ENV) $(MAKE) -C $(COMPOSER_DIR) composer
 
 conduct:
 	$(GPU_ENV) $(MAKE) -C $(CONDUCT_DIR) conduct ENV_NAME=$(ENV_NAME)
@@ -274,7 +274,7 @@ test: check-env
 	node --test superconductor_client/tracking/tracker_js/test/*.test.js
 
 IMAGE_BUILD := docker buildx build --platform linux/amd64 --provenance=false --sbom=false \
-	--build-context atlas=$(ATLAS_DIR) \
+	--build-context composer=$(COMPOSER_DIR) \
 	-f client_container/Dockerfile -t $(IMAGE_DEV) .
 
 image:

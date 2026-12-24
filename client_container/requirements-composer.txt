@@ -1,4 +1,4 @@
-# SuperConductor Atlas (app server and sink engine), same versions as sc_env_atlas. Its
+# SuperConductor Composer (app server and sink engine), same versions as sc_env_composer. Its
 # MLX / magenta-rt / sounddevice are only for local mode, which the container doesn't run.
 # A layer of its own, after the client's (torch) one, so changing these doesn't reinstall that.
 fastapi==0.143.2

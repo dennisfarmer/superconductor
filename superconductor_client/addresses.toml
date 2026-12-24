@@ -7,7 +7,7 @@
 # read that entry. Nothing else builds an address by editing another one.
 #
 # `direct` is what a program on the client machine opens: the input socket, tempo
-# posts, Atlas. `browser` is what the laptop browser opens: Start sound, and the
+# posts, Composer. `browser` is what the laptop browser opens: Start sound, and the
 # links on the prompts page. Leave `browser` out when it is the same as `direct`.
 #
 # A client on a third machine is another entry here, and a start command that

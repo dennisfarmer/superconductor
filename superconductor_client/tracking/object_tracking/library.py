@@ -238,7 +238,7 @@ class ObjectLibrary:
 def service_cards(prompts, icons=None, busy=(), errors=None):
     """One card per style prompt another program posted to client_midi POST /prompts.
 
-    Atlas's Drums page posts {"drums": weight}. A weight of 0 (or below) is not
+    Composer's Drums page posts {"drums": weight}. A weight of 0 (or below) is not
     a prompt in the recipe, so it is left out. `icons` maps a prompt to an SVG.
     """
     icons = icons or {}
@@ -255,7 +255,7 @@ def service_cards(prompts, icons=None, busy=(), errors=None):
         if weight <= 0:
             continue
         prompt = prompt.strip()
-        service = "Atlas" if prompt == "drums" else "external"
+        service = "Composer" if prompt == "drums" else "external"
         svg = icons.get(prompt)
         svg = svg if isinstance(svg, str) and svg else None
         key = "svc:" + prompt

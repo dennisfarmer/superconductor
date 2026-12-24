@@ -101,7 +101,7 @@ let frameReader = null, latestFrame = null;  // the newest VideoFrame not sent y
 
 config = await fetch("/api/web").then(r => r.json()).catch(() => ({}));
 {
-  const names = { atlas: "Atlas", midi_player: "MIDI player", describe: "Describe server",
+  const names = { composer: "Composer", midi_player: "MIDI player", describe: "Describe server",
                   server: "Tempo (server)", conduct: "Conducting" };
   const paths = { server: "/tempo", conduct: "/" };
   const links = config.links || {};

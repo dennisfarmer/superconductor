@@ -18,7 +18,7 @@ again whenever it goes away, the child process retries every RETRY_S seconds;
 client_midi stays up meanwhile, so the order things are started in doesn't matter.
 
 client_midi: the child process also serves a small HTTP API (default port 9105)
-through which another program (e.g. SuperConductor Atlas) gives MRT2 its NOTES and
+through which another program (e.g. SuperConductor Composer) gives MRT2 its NOTES and
 DRUMS input, while this client keeps providing the prompts:
     POST /pattern   Pattern body (see mrt2_server.py), forwarded to the server
     POST /controls  UpdateControls body ({temperature?, top_k?, cfg_scales?}), forwarded
@@ -27,7 +27,7 @@ DRUMS input, while this client keeps providing the prompts:
     POST /pause     {"paused": true|false}
     POST /input     the camera overlay's view of prompts and controls (display only)
     POST /prompts   {prompt: weight, ...}: extra style prompts, added to the recipe this
-                    client sends (tracking's recipe, source "atlas"); weight 0
+                    client sends (tracking's recipe, source "composer"); weight 0
                     removes a prompt. Each POST replaces the previous set.
     GET  /status    {connected, model, last_pattern_id, paused, info, stats, prompts}
     GET  /input     the prompts and controls this client sends to MRT2, as its camera
@@ -322,7 +322,7 @@ class MagentaClient:
         self.info = {}  # the server's Ready message: model, backend, ...
         self.stats = {}
         self.paused = False
-        self.prompts = {}  # extra style prompts from client_midi's POST /prompts (Atlas)
+        self.prompts = {}  # extra style prompts from client_midi's POST /prompts (Composer)
 
     def start(self):
         self._process.start()
@@ -440,7 +440,7 @@ class HttpMagentaClient:
 
 def main():
     """The client process: the MRT2 websocket and client_midi. Tracking, midi
-    and Atlas talk to it; this process does not run the camera."""
+    and Composer talk to it; this process does not run the camera."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     parser.add_argument("--server", default=None,
                         help="MRT2 input websocket. Default: the local entry in addresses.toml.")

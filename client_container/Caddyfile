@@ -31,8 +31,8 @@ http://midi.localhost:{$SC_GATEWAY_PORT} {
 	reverse_proxy 127.0.0.1:9101
 }
 
-# SuperConductor Atlas: the app (9103); the page talks to its engine (9104) at /engine
-http://atlas.localhost:{$SC_GATEWAY_PORT} {
+# SuperConductor Composer: the app (9103); the page talks to its engine (9104) at /engine
+http://composer.localhost:{$SC_GATEWAY_PORT} {
 	handle_path /engine/* {
 		reverse_proxy 127.0.0.1:9104
 	}
