@@ -37,7 +37,7 @@ ${e.connections || e.triggers || e.reactions ? '' : '\nThis effect also reacts t
 Each message gives the look as it is now, which they may have changed by hand since your last answer, and what the levels did lately, to choose "from" and "to" by. Keep everything they didn't ask about exactly as it is.
 
 Answer with one JSON object and nothing else: {"say": string, "look": the whole new look, or null}.
-"say" is one or two short plain sentences: what will look different. Use null for a question, or when it can't be done with a look (new shapes, new colours, other motion): then say so, and that the effect's code would have to change.`;
+"say" is one short sentence, 15 words at most, in the plain words people use in a chat: what changed. No imagery, no explanations, no offers. Use null for a question, or when it can't be done with a look (new shapes, new colours, other motion): then say so, and that Create mode, the switch above this chat, can do it.`;
 }
 
 /** One request. `heard`: the lowest and highest each level was in the last seconds. */

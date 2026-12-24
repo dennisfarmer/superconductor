@@ -11,7 +11,7 @@ import { Chat } from '../tools/claude-chat.ts';
 
 const folder = mkdtempSync(join(tmpdir(), 'fluxdesigner-')), TOKEN = 'sk-ant-oat01-not-a-real-one';
 after(() => rmSync(folder, { recursive: true, force: true }));
-const chat = (more = {}) => { writeFileSync(join(folder, 'claude-token'), `${TOKEN}\n`); return new Chat('the brief', { folder, command: [process.execPath, join(import.meta.dirname, 'fake-claude.mjs')], patience: 5000, idle: 60_000, ...more }); };
+const chat = (more = {}) => { writeFileSync(join(folder, 'ai-music-lab-claude-token'), `${TOKEN}\n`); return new Chat('the brief', { folder, command: [process.execPath, join(import.meta.dirname, 'fake-claude.mjs')], patience: 5000, idle: 60_000, ...more }); };
 const ask = async (c: Chat, text: string, model = 'sonnet') => JSON.parse((await c.ask(text, model)).text) as { pid: number; resumed: string | null; seen: string[]; args: string[]; env: string[]; config: string };
 
 test('messages share one process, and tokens are counted', async () => {
@@ -66,7 +66,7 @@ test('another model goes on with the same conversation', async () => {
 });
 
 test('without a token, or without claude, it says so', async () => {
-  const c = chat(); rmSync(join(folder, 'claude-token'));
+  const c = chat(); rmSync(join(folder, 'ai-music-lab-claude-token'));
   await assert.rejects(c.ask('hello', 'sonnet'), /setup-token/);
   await assert.rejects(chat({ command: ['no-such-program'] }).ask('hello', 'sonnet'), /not installed/);
 });

@@ -132,6 +132,16 @@ added at most, not where it ends up, and `rise` and `fall` are the seconds until
 
 Fluxbot: `src/fluxdesigner/brief.ts` tells Claude what the effect can do, from the same `params`, `triggers`, `reactions` and their `about` texts, so clear texts
 make better answers. The brief must stay the same during a conversation, or the cache is lost; what changes goes in each message.
+Every tab is an agent with a conversation of its own (`chat.ts`; `tools/claude-plugin.ts` keeps a process for each).
+
+Create mode (`src/fluxdesigner/create.ts`, `src/engine/draft.ts`): Claude has no tools there either. It answers with a change to the effect, which is made on a copy
+held as plain data, and `tryOut` in `graphics-engine.ts` runs that unseen and reports mistakes with the line they are in. When the functions or names an effect's WGSL
+can use change, change `KINDS` in `create.ts` too. While it is open, `fullQuality` keeps the budget from lowering anything.
+
+- An endless loop in a shader jams the GPU for the whole Mac; Chrome and macOS hadn't stopped one after 25 s. So loops in effects from Create mode end after 20,000 rounds
+  (`guarded` in `draft.ts`). Those in `src/effects` run as written: look at theirs yourself.
+- `created/NAME.json` holds a kept effect with all it needs, a scene's starting values included.
+
 `tools/claude-chat.ts` runs the process, and its tests use a stand-in, so they need no account.
 
 ## Adding an effect

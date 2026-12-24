@@ -11,9 +11,11 @@ import { LedPreview } from './engine/led-preview.ts';
 import { LED_COUNT } from './engine/leds.ts';
 import { closeMenu, openMenu } from './engine/menu.ts';
 import type { Item } from './engine/menu.ts';
+import { effectOf, problemsIn } from './engine/draft.ts';
+import type { EffectData } from './engine/draft.ts';
 import type { Effect, Param } from './engine/effect.ts';
 import { Overview } from './engine/overview.ts';
-import { nextPage, pageOf, withKeys } from './engine/sets.ts';
+import { labelOf, nextPage, pageOf, slug, withKeys } from './engine/sets.ts';
 import { TestPoints } from './engine/points.ts';
 import { wiringOf } from './engine/connections.ts';
 import { MAX_OWN, Stage, STAGE_PARAMS } from './engine/stage.ts';
@@ -31,6 +33,24 @@ const options = new URLSearchParams(location.search);
 const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = el<HTMLCanvasElement>('view'), hud = el('hud'), panel = el('panel'), guide = el('guide');
 const stored = (key: string) => localStorage.getItem(key);
+// ---- effects made in FluxDesigner's Create mode, which are files in created/
+const created: Effect[] = [];
+/** Adds one, or puts it in the place of one with the same name. */
+function addCreated(data: EffectData): Effect | null {
+  const problems = problemsIn(data);
+  if (problems.length) { console.error(`created/${data?.name} can't be used: ${problems.join('; ')}`); return null; }
+  const made = effectOf(data), same = created.findIndex(e => slug(e.name) === slug(made.name));
+  if (same >= 0) { EFFECTS[EFFECTS.indexOf(created[same])] = made; created[same] = made; } else { created.push(made); EFFECTS.push(made); }
+  if (created.length === 1 && same < 0) PAGES.push({ name: 'created', effects: created });
+  return made;
+}
+try {
+  const r = await fetch('/created');
+  if (r.ok && r.headers.get('content-type')?.includes('json')) for (const f of await r.json() as { name: string; data?: EffectData; error?: string }[]) {
+    if (f.data) addCreated(f.data); else console.error(`created/${f.name}.json can't be read: ${f.error}`);
+  }
+} catch (e) { console.error("The created effects can't be read:", e); }
+
 let effect = EFFECTS.find(e => e.name === (options.get('effect') ?? stored('effect'))) ?? EFFECTS.find(e => e.name === 'object ink') ?? EFFECTS[0];
 const stage = new Stage<Effect>();
 stage.show(effect);
@@ -95,8 +115,9 @@ else if (options.get('music') !== 'beat') playSong();
 
 // ---- sliders
 /** Every slider as the effects define it, noted before anything moves. */
-EFFECTS.forEach(wiringOf);
-const DEFAULTS = new Map([...EFFECTS.map(e => e.params), STAGE_PARAMS, HDR_PARAMS].flatMap(p => Object.values<Param>(p)).map(p => [p, p.value]));
+const DEFAULTS = new Map([STAGE_PARAMS, HDR_PARAMS].flatMap(p => Object.values<Param>(p)).map(p => [p, p.value]));
+const noteDefaults = (e: Effect) => { const w = wiringOf(e); for (const [name, p] of Object.entries<Param>(e.params)) DEFAULTS.set(p, w.defaultOf(name)); };
+EFFECTS.forEach(noteDefaults);
 let sections = '';
 let hdr = options.has('hdr') || stored('hdr') !== null;
 /** Only the sliders for changes between effects and for circles with their own, without the effect's. */
@@ -163,7 +184,7 @@ function write(to: HTMLElement, text: string) {
     const u = document.createElement('u'); u.textContent = part; return u;
   }));
 }
-const KEYED = withKeys(PAGES);
+let KEYED = withKeys(PAGES);
 let page = pageOf(PAGES, effect), noticeTimer = 0;
 const pageName = () => `${KEYED[page].name} (page ${page + 1} of ${KEYED.length})`;
 /** The first press shows the page of the effect that is playing, further ones go through the others. Once
@@ -224,19 +245,32 @@ function use(name: string) {
   hideNotice();
   const next = EFFECTS.find(e => e.name === name);
   if (!next || next === effect) return;
-  effect = next;
+  put(next);
   page = pageOf(PAGES, effect, page);
   localStorage.setItem('effect', name);
   const url = new URL(location.href);
   url.searchParams.delete('effect');
   history.replaceState(null, '', url);
-  stage.show(effect);
   fluxDesigner.use(effect);
+}
+/** Puts an effect on: one that can be chosen, or a draft from FluxDesigner, which nothing else knows. */
+function put(next: Effect, seconds?: number) {
+  effect = next;
+  noteDefaults(effect);
+  stage.show(effect, seconds === undefined ? {} : { seconds });
   setOwn();
   drawSliders();
 }
 // ---- FluxDesigner: what the music does to the effect, and its looks
-const fluxDesigner = new FluxDesigner(el('fluxdesigner'), el('table'), effect, () => fluxDesigner.show(false));
+const fluxDesigner = new FluxDesigner(el('fluxdesigner'), el('table'), effect, {
+  close: () => fluxDesigner.show(false),
+  show: next => put(next, 2),
+  tryOut: next => { if (!current) throw new Error('The GPU is starting again. Try it in a moment'); return current.tryOut(next); },
+  alone: e => stage.alone() === e,
+  find: name => EFFECTS.find(e => e.name === name) ?? null,
+  nameFor: name => { const e = EFFECTS.find(e => slug(e.name).toLowerCase() === slug(name).toLowerCase()); return !e ? 'free' : created.includes(e) ? 'mine' : 'taken'; },
+  add: data => { const made = addCreated(data); if (made) { noteDefaults(made); KEYED = withKeys(PAGES); setOwn(); } },
+});
 if (options.has('look')) void fluxDesigner.wearNamed(options.get('look')!);
 if (options.has('fluxdesigner')) fluxDesigner.show(true);
 function toggleFluxDesigner() { closeMenu(); hideNotice(); overview.toggle(effect, false); if (leds) showLeds(false); fluxDesigner.show(!fluxDesigner.isOpen); if (!panel.hidden) drawSliders(); }
@@ -247,7 +281,7 @@ const fullScreen = () => void (document.fullscreenElement ? document.exitFullscr
 const menuAt = { x: 0, y: 0 };    // where the menu is, to open it again in place
 const backgroundMenu = (): Item[] => [
   { heading: pageName() },
-  ...KEYED[page].effects.map((e, i) => ({ label: e.name, keys: String(i + 1), checked: e === effect, run: () => use(e.name) })),
+  ...KEYED[page].effects.map((e, i) => ({ label: labelOf(e), keys: String(i + 1), checked: e === effect, run: () => use(e.name) })),
   { label: 'next page', keys: '0', run: () => { page = nextPage(page, KEYED.length); openMenu(menuAt.x, menuAt.y, backgroundMenu()); } },
   { label: 'view all', keys: '9', run: viewAll },
   ...(videoOf(effect.name) ? [{ label: `its inspiration on YouTube, ${SOURCES[effect.name].at}`, keys: 'Y', run: showSource }] : []),
@@ -344,6 +378,7 @@ async function start() {
   void engine.lost.then(info => {
     console.warn('GPU connection lost, starting again:', info.message);
     current = null;
+    if (!engine.trying) fluxDesigner.crashed();
     stage.restart();
     setTimeout(() => void start().catch(fail), 1000);
   });
@@ -363,7 +398,8 @@ async function start() {
     objects.step(dt);
     if (now - checked > 500) {
       checked = now;
-      engine.setQuality(nextCount(engine.quality, 1, engine.gpuMs));
+      engine.fullQuality = fluxDesigner.creating;
+      if (!engine.fullQuality) engine.setQuality(nextCount(engine.quality, 1, engine.gpuMs));
       drawGuide();
       checkSliders();
       write(hud, `${nameOf(effect)}${[...new Set([...stage.areas.values()].flatMap(a => a.want ? [a.want.name] : []))].map(n => ` + ${n}`).join('')}  ${size}  ${fps.toFixed(0)} fps

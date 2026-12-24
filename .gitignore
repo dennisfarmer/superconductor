@@ -4,6 +4,6 @@ dist/
 var/
 reference/
 # never keep a Claude token here; it belongs in ~/.config/superconductor
-claude-token*
+*claude-token*
 .env
 .env.*

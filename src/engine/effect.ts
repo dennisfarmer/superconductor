@@ -30,6 +30,12 @@ type Common = {
   /** Fills the inside of objects with the picture round them, in the final step only, so nothing moves
    *  differently. The radius it fills: `times` the object's own, plus `add` TV pixels. */
   inside?: { times: number; add: number };
+  /** Reactions that are switched off at first. */
+  off?: string[];
+  /** Made in FluxDesigner's Create mode, so nobody checked its loops: the engine ends them (`guarded` in draft.ts). */
+  made?: boolean;
+  /** For those: the GPU time of a frame when it was kept, on the computer it was kept on. */
+  gpuMs?: number;
 };
 
 /** Up to millions of points of light with momentum, leaving trails. */

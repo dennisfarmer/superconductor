@@ -1,20 +1,19 @@
 # FluxDesigner
 
-FluxDesigner is the editor of SuperConductor's [graphics engine](graphics-engine.md). It's where you decide what the music does to a visual,
+FluxDesigner is the editor of SuperConductor's [graphics engine](/docs/graphics-engine.md). It's where you decide what the music does to a visual,
 without writing code. Tell **Fluxbot** what you want to see and it changes the visual while the music plays. You can see and adjust everything it
-does, and save the result as a **look**.
+does, and save the result as a **look**, or as a new effect.
 
-![FluxDesigner with its parts numbered](images/fluxdesigner_overview.jpg)
+![FluxDesigner, with object ink](/docs/images/fluxdesigner_overview.jpg)
 
 | | |
 |---|---|
-| **1** Fluxbot | Say what you want to see. It's Claude, and it changes the connections and sliders for you. [Set it up once](#set-up-fluxbot) |
-| **2** Picture | The visual, live |
-| **3** Connections | What the music does, one sentence each |
-| **4** Music | What the page hears. *Moments* happen at one instant, such as a kick. *Levels* are always there, more or less, such as energy |
-| **5** What it can do | At a moment (the sand leaps), or more and less (the width of the lines) |
-| **6** Song | Jump around in it, or repeat a part while you work on it |
-| **7** Looks | Choose, name and save a look |
+| **Fluxbot**, on the right | Say what you want to see. It's Claude, and it changes the sliders and connections, or the code of a copy. [Set it up once](#set-up-fluxbot) |
+| **Picture**, in the middle | The visual, live, with the song below it |
+| **What the music does**, at the bottom | The connections, one sentence each |
+| **Music**, top left | What the page hears. *Moments* happen at one instant, such as a kick. *Levels* are always there, more or less, such as energy |
+| **What the effect can do**, below that | Sliders for what can be more or less, and in some effects things that happen at a moment |
+| **Looks**, at the top | Choose, name and save a look |
 
 ## Start
 
@@ -34,10 +33,13 @@ their code can't be muted or changed yet. FluxDesigner says so when that is the 
 
 ## Design with Fluxbot
 
-Fluxbot is always there, on the right. Say what you want to see, as you would to a designer. It changes the look, the sentences follow, and one undo takes it back.
+Fluxbot is always there, on the right. Say what you want to see, as you would to a designer. It has two modes, with a switch above the chat:
 
-You can go on from there with "a bit less" or "only in the loud parts". It can change anything a look holds. New colours, shapes or kinds
-of motion need a change to the effect's code, and it tells you so.
+| | Tune | Create |
+|---|---|---|
+| **Changes** | Sliders and connections | The code itself: new shapes, colours, motion, sliders and triggers |
+| **Works on** | The look | A draft, which is a copy. The original is never touched |
+| **For** | "A bit less", "only in the loud parts" | "Make it molten lava", "a ring runs out on every snare" |
 
 | | |
 |---|---|
@@ -46,19 +48,37 @@ of motion need a change to the effect's code, and it tells you so.
 | **Escape** | From insert to normal mode; once more leaves the box, so the page's shortcuts work again |
 | **Vim keys** | The box starts in insert mode. The current mode is in its corner |
 | **Model** | Haiku, Sonnet or Opus. You can switch at any time, and the conversation goes on |
-| **New chat** | Fluxbot forgets the conversation. The look stays |
+| **New chat** | Fluxbot forgets the conversation. What it made stays |
+
+### Several agents
+
+Each tab is an agent of its own, with its own effect, conversation, model and mode. They can work at the same time: a blue dot means that one answered while
+you were in another tab. **+** opens another one for the same effect. If you choose another effect (**9**) while a tab is in use, that effect gets a tab of its own.
+Tabs, drafts and conversations come back after a reload.
+
+### Create mode
+
+- **Every answer is a version.** The numbers above the chat go back to any of them, each with its own sliders. Undo also goes back one.
+- **New code is tried out unseen first.** If it doesn't run, Fluxbot gets the error and up to three tries to fix it. The picture carries on meanwhile.
+- **Nothing is held back to save GPU time.** The time of a frame is only shown, in amber above the table's 6 ms, so a heavy draft may stutter.
+- **Optimize** makes a cheaper version when you want one. Compare it with the one before, and go back if it lost something.
+- **Keep** (type a name at the top first) saves the version as an effect of its own in `created/NAME.json`, which you can commit and share. It appears in the collection
+  *created*, under **9**. Above 6 ms it is marked "not optimized yet": outside Create mode the engine lowers its quality to fit.
+- **Discard** throws the draft away, with all its versions.
+
+What it can't do yet: turn one kind of effect into another, such as particles into water, or look at the picture. It works from the code and your words.
 
 The circle fills up with the account's 5-hour limit. It turns amber when the 5-hour or weekly limit reaches 75%, and red at 90%. Click it for both:
 
-![The usage panel](images/fluxdesigner_usage.jpg)
+![The usage panel](/docs/images/fluxdesigner_usage.jpg)
 
 The numbers are for the whole account and as old as the last answer.
 
 ## Connect the music to the picture
 
-Everything Fluxbot does, you can also do by hand. Drag a signal from **Music** onto something in the list below it. It becomes a sentence:
+Everything Fluxbot does in Tune mode, you can also do by hand. Drag a signal from **Music** onto something in the list below it. It becomes a sentence:
 
-![Connections as sentences](images/fluxdesigner_connections.jpg)
+![Connections as sentences](/docs/images/fluxdesigner_connections.jpg)
 
 Every part of a sentence can be changed. In the first one:
 
@@ -77,7 +97,7 @@ Several connections can move the same thing. They add up, within the range of th
 - **Try it** sets off a leap, a crack or a glint by hand.
 - Point at a signal, a control or a sentence to light up what belongs to it.
 
-![One connection on solo](images/fluxdesigner_solo.jpg)
+![One connection on solo](/docs/images/fluxdesigner_solo.jpg)
 
 ## Repeat a part of the song
 
@@ -112,10 +132,10 @@ the token that appears in the terminal. It starts with `sk-ant-oat`.
 **3. Save it.** With the token copied, run this on a Mac:
 
 ```bash
-mkdir -p ~/.config/superconductor && (umask 077; pbpaste | tr -d '[:space:]' > ~/.config/superconductor/claude-token)
+mkdir -p ~/.config/superconductor && (umask 077; pbpaste | tr -d '[:space:]' > ~/.config/superconductor/ai-music-lab-claude-token)
 ```
 
-On another system, put the token in a file at that path: `.config/superconductor/claude-token` in your home folder.
+On another system, put the token in a file at that path: `.config/superconductor/ai-music-lab-claude-token` in your home folder.
 
 **4. Try it.** Open FluxDesigner and ask Fluxbot something. There is no need to restart the page.
 
@@ -141,4 +161,4 @@ Good to know:
 
 Superconductors have zero electrical resistance. So should the path from an idea to a visual.
 
-For how it works inside, and how to make another effect fully adjustable, see [graphics-engine.md](graphics-engine.md#connections-and-looks).
+For how it works inside, and how to make another effect fully adjustable, see [graphics-engine.md](/docs/graphics-engine.md#connections-and-looks).

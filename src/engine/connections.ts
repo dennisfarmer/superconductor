@@ -90,8 +90,9 @@ export class Wiring {
     this.triggers = Object.fromEntries(Object.keys(effect.triggers ?? {}).map(k => [k, { strength: 0, age: LONG_AGO }]));
     this.reactions = Object.fromEntries(Object.keys(effect.reactions ?? {}).map(k => [k, 1]));
     this.values = new Float32Array(fieldsOf(effect).length);
-    this.original = { sliders: {}, connections: structuredClone(effect.connections ?? []), off: [] };
+    this.original = { sliders: {}, connections: structuredClone(effect.connections ?? []), off: [...effect.off ?? []] };
     this.connections = structuredClone(this.original.connections);
+    for (const k of this.original.off) this.off.add(k);
   }
 
   /** A slider as the effect defines it. */

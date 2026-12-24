@@ -1,13 +1,17 @@
 /** Where a look is made. On the right you design with Fluxbot (Claude), in words. On the left are the music and what the effect can do, and
- *  below the sentences that connect them (engine/connections.ts), which Fluxbot and you both change. Looks are saved as files in looks/. Opens with w. */
+ *  below the sentences that connect them (engine/connections.ts), which Fluxbot and you both change. Looks are saved as files in looks/. Opens with w.
+ *  In Create mode Fluxbot works on a draft of the effect (create.ts); then the look belongs to its version, and Keep saves both as a new effect. */
 import './fluxdesigner.css';
 import { connect, LEVELS, MOMENTS, readLook, sentence, sourceOf, wiringOf } from '../engine/connections.ts';
 import type { Connection, Look, Wiring } from '../engine/connections.ts';
+import { LIMIT_MS } from '../engine/budget.ts';
+import { keepable } from '../engine/draft.ts';
+import type { EffectData } from '../engine/draft.ts';
 import type { Effect, Param } from '../engine/effect.ts';
 import { slug } from '../engine/sets.ts';
 import { AudioFile } from '../music/audio-file.ts';
 import type { MusicSource, Signals } from '../music/signals.ts';
-import { ChatBox } from './chat.ts';
+import { Agents } from './chat.ts';
 import { choose, h, niceStep, number, setText, short, words } from './dom.ts';
 import { History } from './graphs.ts';
 import { Timeline } from './timeline.ts';
@@ -19,6 +23,21 @@ const bottomOf = (height: number) => Math.round(Math.min(330, height * 0.38));
 type File = { name: string; text: string; look: Look; problems: string[] };
 /** What is remembered about an effect between visits. `file`: the text of the file it came from. */
 type Kept = { name: string; saved: string; file: string; look: Look };
+/** What FluxDesigner needs from the page round it. */
+export type Page = {
+  close(): void;
+  /** Puts an effect on the screen: one of the engine's, or a version of a draft. */
+  show(effect: Effect): void;
+  /** What is wrong with an effect, tried out unseen. */
+  tryOut(effect: Effect): Promise<string[]>;
+  /** The effect is all there is to see, so its GPU time can be told. */
+  alone(effect: Effect): boolean;
+  find(name: string): Effect | null;
+  /** Whether a new effect may have this name: 'taken' by one of the engine's, or 'mine', made here before. */
+  nameFor(name: string): 'free' | 'mine' | 'taken';
+  /** Adds an effect to the ones that can be chosen. */
+  add(data: EffectData): void;
+};
 type Part = { root: HTMLElement; update(): void };
 
 export class FluxDesigner {
@@ -37,10 +56,9 @@ export class FluxDesigner {
   private timeline = new Timeline();
   private checked = 0;
   private pageTitle = document.title;
-  private chat = new ChatBox({
-    effect: () => this.effect, look: () => this.wiring.look(), heard: () => this.history.range(),
-    wear: look => { this.check(); this.wiring.wear(look); this.check(); this.draw(); },      // one step for undo
-  });
+  private page: Page;
+  private agents: Agents;
+  private steady = 0;                      // seconds that the effect has been alone on the screen
   private parts: Part[] = [];              // everything that moves with the music
   private lit: { e: HTMLElement; when?: string; moves?: string }[] = [];
   private music = h('section', { className: 'music' });
@@ -57,16 +75,23 @@ export class FluxDesigner {
   private replacing = '';
   private signals: Signals | null = null;
 
-  constructor(root: HTMLElement, table: HTMLElement, effect: Effect, close_: () => void) {
-    this.root = root; this.table = table; this.effect = effect; this.wiring = wiringOf(effect);
+  constructor(root: HTMLElement, table: HTMLElement, effect: Effect, page: Page) {
+    this.page = page; this.root = root; this.table = table; this.effect = effect; this.wiring = wiringOf(effect);
+    this.agents = new Agents({
+      look: () => this.wiring.look(), heard: () => this.history.range(),
+      wear: look => { this.check(); this.wiring.wear(look); this.check(); this.draw(); },      // one step for undo
+      settle: () => this.check(),
+      display: effect => { this.take(effect); page.show(effect); },
+      tryOut: effect => page.tryOut(effect), find: name => page.find(name),
+    }, effect);
     const close = h('button', { textContent: 'Close', title: 'w' });
-    close.onclick = () => { close.blur(); close_(); };
-    this.bar.append(h('span', { className: 'brand', textContent: 'FluxDesigner' }), this.title, this.pick, this.naming, this.save, this.undo, this.state, this.cost, close);
+    close.onclick = () => { close.blur(); page.close(); };
+    this.bar.append(h('span', { className: 'brand' }, h('img', { src: '/fluxdesigner.svg', alt: '', width: 28, height: 28 }), 'FluxDesigner'), this.title, this.pick, this.naming, this.save, this.undo, this.state, this.cost, close);
     this.save.onclick = () => void this.store();
     this.undo.onclick = () => { this.undo.blur(); this.back(); };
     this.naming.oninput = () => this.showState();
     this.naming.onkeydown = e => { if (e.key === 'Enter') void this.store(); };
-    root.append(this.bar, this.music, this.timeline.root, this.controls, this.links, this.chat.root);
+    root.append(this.bar, this.music, this.timeline.root, this.controls, this.links, this.agents.root);
     // typing here must not reach the page's shortcuts
     root.addEventListener('keydown', e => { if ((e.target as HTMLElement).closest('.vim')) e.stopPropagation(); else if (e.key !== 'Escape' && (e.target as HTMLElement).matches('input, select, button') && !e.metaKey && !e.ctrlKey) e.stopPropagation(); });
     // a slider keeps the keyboard after it is let go, which would swallow the shortcuts
@@ -81,12 +106,21 @@ export class FluxDesigner {
     import.meta.hot?.on('looks', (d: { effect: string }) => { if (d.effect === slug(this.effect.name)) void this.list(); });
   }
 
-  /** The background effect changed. */
+  /** Create mode is open: nothing is left out to save GPU time. */
+  get creating() { return this.isOpen && this.agents.active.mode === 'create'; }
+
+  /** Another effect was chosen, outside FluxDesigner. */
   use(effect: Effect) {
-    if (effect === this.effect) return;
     this.check();                          // keeps what was done just now
-    this.wiring.solo.clear(); this.chat.restart();
-    this.effect = effect; this.wiring = wiringOf(effect);
+    this.agents.picked(effect);
+    this.take(effect);
+  }
+  /** What is on the screen lost the GPU. */
+  crashed() { this.agents.crashed(); }
+
+  private take(effect: Effect) {
+    this.wiring.solo.clear();
+    this.effect = effect; this.wiring = wiringOf(effect); this.steady = 0;
     this.recall();
   }
 
@@ -94,7 +128,7 @@ export class FluxDesigner {
     this.isOpen = on; this.root.hidden = !on;
     document.body.classList.toggle('fluxdesigner', on);
     document.title = on ? 'FluxDesigner' : this.pageTitle;
-    if (!on) { this.check(); this.wiring.solo.clear(); }
+    if (!on) { this.check(); this.wiring.solo.clear(); this.agents.close(); } else this.agents.open();
     this.layout(); this.draw();
   }
 
@@ -120,13 +154,21 @@ export class FluxDesigner {
   private recall() {
     this.name = ''; this.fileText = ''; this.files = []; this.replacing = '';
     clearTimeout(this.telling); this.telling = 0;       // a message about the last effect
+    this.past = [];
+    const version = this.agents.draft?.version;
+    if (version) {
+      this.wiring.wear(version.look); this.last = this.saved = this.text(); this.naming.value = '';
+      this.draw();
+      return;
+    }
     let changed: Look | null = null;
     try {
       const k = JSON.parse(localStorage.getItem(this.kept) ?? 'null') as Kept | null;
       if (k) { this.name = k.name; this.saved = k.saved; this.fileText = k.file; changed = readLook(this.effect, k.look).look; }
     } catch { /* start with the effect's own */ }
-    if (changed) this.wiring.wear(changed); else this.saved = this.text();
-    this.past = []; this.last = this.text(); this.naming.value = this.name;
+    // also without one of its own: a draft may have worn another on the same effect
+    this.wiring.wear(changed ?? this.wiring.original); if (!changed) this.saved = this.text();
+    this.last = this.text(); this.naming.value = this.name;
     this.draw();
     void this.list();
   }
@@ -134,6 +176,7 @@ export class FluxDesigner {
   private get dirty() { return this.last !== this.saved; }
 
   private remember() {
+    if (this.agents.keepLook(JSON.parse(this.last) as Look)) return;
     if (!this.name && !this.dirty) localStorage.removeItem(this.kept);
     else localStorage.setItem(this.kept, JSON.stringify({ name: this.name, saved: this.saved, file: this.fileText, look: JSON.parse(this.last) as Look } satisfies Kept));
   }
@@ -150,7 +193,7 @@ export class FluxDesigner {
   private back() {
     this.check();
     const before = this.past.pop();
-    if (before === undefined) return;
+    if (before === undefined) { this.agents.stepBack(); return; }      // a draft goes back a version
     this.wiring.wear(JSON.parse(before) as Look);
     this.last = before; this.remember(); this.draw();
   }
@@ -167,13 +210,14 @@ export class FluxDesigner {
 
   private async list() {
     const effect = this.effect;
+    if (this.agents.draft) return;         // a draft has no files yet
     let found: { name: string; data?: unknown; error?: string }[];
     try {
       const r = await fetch(`/looks/${slug(effect.name)}`);
       if (!r.ok || !r.headers.get('content-type')?.includes('json')) throw new Error();
       found = await r.json() as typeof found;
     } catch { return; }                    // not run by `make`: looks stay in this browser
-    if (effect !== this.effect) return;
+    if (effect !== this.effect || this.agents.draft) return;
     this.files = found.map(f => ({ name: f.name, text: JSON.stringify(f.data ?? null), ...(f.error ? { ...readLook(effect, {}), problems: [`can't read the file: ${f.error}`] } : readLook(effect, f.data)) }));
     const mine = this.files.find(f => f.name === this.name);
     if (mine && mine.text !== this.fileText) {       // someone edited the file
@@ -185,7 +229,26 @@ export class FluxDesigner {
     this.drawPick();
   }
 
+  /** Saves the draft's version as an effect of its own, in created/. */
+  private async keep() {
+    const name = this.naming.value.trim().replace(/\s+/g, ' '), file = slug(name).replace(/^-+|-+$/g, '');
+    if (!file) { this.naming.focus(); this.tell('Give the effect a name first', true); return; }
+    const free = this.page.nameFor(name);
+    if (free === 'taken') { this.tell(`"${name}" is one of the engine's own effects. Choose another name`, true); return; }
+    if (free === 'mine' && this.replacing !== name) { this.replacing = name; this.save.textContent = `Replace ${name}?`; return; }
+    this.check();
+    const data = keepable(this.effect, this.wiring.look(), name, this.agents.draft?.version.gpuMs ?? null);
+    try {
+      const r = await fetch(`/created/${file}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+      if (!r.headers.get('content-type')?.includes('json')) throw new Error('this only works while the page is run with make');
+      if (!r.ok) throw new Error(((await r.json()) as { error: string }).error);
+    } catch (e) { this.tell(`Not kept: ${e instanceof Error ? e.message : e}`, true); return; }
+    this.page.add(data); this.replacing = ''; this.naming.blur();
+    this.tell(`Kept as "${name}", in the collection "created"${(data.gpuMs ?? 0) > LIMIT_MS ? '. Not optimized yet' : ''}`);
+  }
+
   private async store() {
+    if (this.agents.draft) return this.keep();
     const name = slug(this.naming.value.trim()).replace(/^-+|-+$/g, '');
     if (!name) { this.naming.focus(); this.tell('Give the look a name first', true); return; }
     if (name !== this.name && this.files.some(f => f.name === name) && this.replacing !== name) { this.replacing = name; this.save.textContent = `Replace ${name}?`; return; }
@@ -209,10 +272,13 @@ export class FluxDesigner {
     this.telling = window.setTimeout(() => { this.telling = 0; this.showState(); }, warn ? 8000 : 3000);
   }
   private showState() {
-    this.undo.disabled = !this.past.length;
-    if (this.replacing && slug(this.naming.value.trim()) !== this.replacing) this.replacing = '';
-    if (!this.replacing) this.save.textContent = 'Save';
-    if (!this.telling) { this.state.textContent = this.dirty ? 'Unsaved changes' : ''; this.state.classList.remove('warn'); }
+    this.undo.disabled = !this.past.length && !this.agents.draft?.at;
+    const draft = !!this.agents.draft, typed = this.naming.value.trim();
+    if (this.replacing && (draft ? typed.replace(/\s+/g, ' ') : slug(typed)) !== this.replacing) this.replacing = '';
+    if (!this.replacing) this.save.textContent = draft ? 'Keep' : 'Save';
+    this.save.title = draft ? 'Saves this version as an effect of its own' : '';
+    this.naming.placeholder = draft ? 'name this effect' : 'name this look'; this.pick.hidden = draft;
+    if (!this.telling) { this.state.textContent = this.dirty && !draft ? 'Unsaved changes' : ''; this.state.classList.remove('warn'); }
   }
 
   // ---- drawing the page. Only when something is added, removed or chosen; numbers move in `update`
@@ -411,10 +477,13 @@ export class FluxDesigner {
     if (!this.isOpen) return;
     this.signals = signals;
     this.history.add(signals, dt);
+    this.steady = this.creating && this.page.alone(this.effect) ? this.steady + dt : 0;
     this.checked += dt;
     if (this.checked > 0.4) {
       this.checked = 0; this.check();
-      setText(this.cost, gpuMs ? `GPU ${gpuMs.toFixed(1)} ms, quality ${(quality * 100).toFixed(0)}%` : '');
+      setText(this.cost, !gpuMs ? '' : this.creating ? `GPU ${gpuMs.toFixed(1)} ms, table limit ${LIMIT_MS}` : `GPU ${gpuMs.toFixed(1)} ms, quality ${(quality * 100).toFixed(0)}%`);
+      this.cost.classList.toggle('over', this.creating && gpuMs > LIMIT_MS);
+      if (gpuMs && this.steady > 3) this.agents.active.measured(gpuMs);       // the time is an average that takes a moment to follow
     }
     for (const p of this.parts) p.update();
     this.timeline.update(source instanceof AudioFile ? source : null, `${source.name}. To repeat a part, play a song: press a, or drop a file`);

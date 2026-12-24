@@ -4,9 +4,10 @@
  *  one mixed picture if there are several (`mixer.ts`), glow and the final picture. bench/README.md has the measurements behind each choice. */
 import { makeRoom } from './budget.ts';
 import { wiringOf } from './connections.ts';
+import { guarded } from './draft.ts';
 import type { Effect } from './effect.ts';
 import { Fluid } from './fluid.ts';
-import { bind, FULLSCREEN, fullscreenPass, LIGHT, lightTexture, shader } from './gpu.ts';
+import { bind, FULLSCREEN, fullscreenPass, LIGHT, lightTexture, shader, watchShaders } from './gpu.ts';
 import type { Shared, Simulation } from './gpu.ts';
 import { Leds } from './leds.ts';
 import { LOOK, lookOf, Mixer } from './mixer.ts';
@@ -26,6 +27,7 @@ const GLOW_LEVELS = 5;
 const SCALE = 2 / 3;          // effects draw at this fraction of the canvas...
 const LOW_SCALE = 0.45;       // ...or this one, for scenes, fluids and trails over the budget
 const PARAM_BYTES = 256;
+const FROZEN_MS = 1000;       // a draft whose frame takes this long would hang the page
 const QUALITY_SPEED = 0.6;    // per second, so that fewer particles or more never shows as a jump
 
 /** One running effect. */
@@ -35,7 +37,8 @@ type Voice = {
   age: number;                      // seconds it has been running
   felt: Map<string, number>;        // how much of each object it notices, eased
 };
-const simulate = (shared: Shared, e: Effect): Simulation => e.kind === 'particles' ? new Particles(shared, e, e) : e.kind === 'fluid' ? new Fluid(shared, e) : e.kind === 'trails' ? new Trails(shared, e) : new Scene(shared, e);
+const simulate = (shared: Shared, effect: Effect): Simulation => start(shared, guarded(effect));
+const start = (shared: Shared, e: Effect): Simulation => e.kind === 'particles' ? new Particles(shared, e, e) : e.kind === 'fluid' ? new Fluid(shared, e) : e.kind === 'trails' ? new Trails(shared, e) : new Scene(shared, e);
 
 export class GraphicsEngine {
   /** GPU time of recent frames in ms, or 0 if the browser can't measure it. */
@@ -43,6 +46,8 @@ export class GraphicsEngine {
   /** 0.2-1: how much of each effect should run (budget.ts). `running` follows it smoothly. */
   quality = 1;
   private running = 1;
+  /** Create mode in FluxDesigner: whatever it costs, nothing is left out. `quality` waits meanwhile. */
+  fullQuality = false;
   readonly stage: Stage<Effect>;
   /** Colours for LEDs round the table. Only kept up to date while `ledsOn`. */
   readonly leds: Leds;
@@ -73,6 +78,10 @@ export class GraphicsEngine {
   private rehearsing = false;
   private stepCount = 0;
   private stopped = false;
+  private last: { time: number; signals: Signals; objects: TrackedObject[] } | null = null;
+  private trial: Promise<unknown> = Promise.resolve();
+  /** While a draft is tried out: if the GPU is lost now, that is the cause and not what is on the screen. */
+  trying = false;
 
   static async create(canvas: HTMLCanvasElement, stage: Stage<Effect>): Promise<GraphicsEngine> {
     const adapter = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' });
@@ -246,7 +255,7 @@ fn filled(p: vec2f, middle: vec2f, r: f32) -> vec3f {
       voices[slot] = v;
       v.sim.ready.then(() => {
         if (this.stopped || voices[slot] !== v) return;
-        this.quality = makeRoom(this.quality, this.gpuMs, voices.filter(x => x?.ready).length, voices.filter(x => x?.ready).length + 1);
+        if (!this.fullQuality) this.quality = makeRoom(this.quality, this.gpuMs, voices.filter(x => x?.ready).length, voices.filter(x => x?.ready).length + 1);
         this.resizeVoice(v);
         v.ready = true;
       }, error => {
@@ -275,6 +284,63 @@ fn filled(p: vec2f, middle: vec2f, r: f32) -> vec3f {
       sim.destroy(); shared.world.destroy(); shared.params.destroy();
     }
     this.rehearsing = false;
+  }
+
+  /** Runs an effect for a few frames, unseen, and says what is wrong with it: mistakes in its shaders, or that it hangs. What it
+   *  costs doesn't matter. One at a time; what is on the screen carries on. */
+  tryOut(effect: Effect): Promise<string[]> {
+    const run = this.trial.then(async () => {
+      this.trying = true;
+      try { return await Promise.race([this.device.lost.then(() => ['it froze the GPU: is there a loop that never ends, or far too much work?']), this.tryNow(effect)]); }
+      finally { this.trying = false; }
+    });
+    this.trial = run.catch(() => { /* told to whoever asked */ });
+    return run;
+  }
+
+  private async tryNow(effect: Effect): Promise<string[]> {
+    const { device } = this, uniform = (size: number) => device.createBuffer({ size, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    const shared = { device, world: uniform(WORLD_BYTES), params: uniform(PARAM_BYTES) };
+    let sim: Simulation | null = null;
+    /** What the GPU refuses while `work` is going on. The scopes only cover what is called at once. */
+    const refused = async (work: () => void) => {
+      device.pushErrorScope('out-of-memory'); device.pushErrorScope('validation');
+      let thrown = '';
+      try { work(); } catch (e) { thrown = e instanceof Error ? e.message : String(e); }
+      const errors = await Promise.all([device.popErrorScope(), device.popErrorScope()]);
+      return thrown || (errors.find(e => e)?.message ?? '');
+    };
+    try {
+      let mistakes = async (): Promise<string[]> => [];
+      const refusal = refused(() => { const w = watchShaders(() => simulate(shared, effect)); sim = w.made; mistakes = w.mistakes; });
+      const made = sim as Simulation | null;
+      const failure = made ? await made.ready.then(() => '', (e: unknown) => e instanceof Error ? e.message : String(e)) : '';
+      const found = await mistakes(), first = await refusal || failure;
+      if (found.length) return found;
+      if (first || !made) return [first || 'it could not start'];
+
+      const v: Voice = { effect, shared, sim: made, worldData: new ArrayBuffer(WORLD_BYTES), ready: true, age: 0, felt: new Map() };
+      for (let i = 0; i < 6 && this.last; i++) {
+        const { time, signals, objects } = this.last;
+        const problem = await refused(() => {
+          if (!i) made.resize(Math.max(64, Math.round(this.canvasSize.w * SCALE)), Math.max(64, Math.round(this.canvasSize.h * SCALE)));
+          for (const o of objects) v.felt.set(o.key, 1);
+          this.writeWorld(v.worldData, shared.world, time, signals, objects, v);
+          device.queue.writeBuffer(shared.params, 0, wiringOf(effect).update(signals, 1 / 60));
+          const e = device.createCommandEncoder();
+          made.clear(e);
+          const c = e.beginComputePass(); made.compute(c, 2); c.end();
+          made.draw(e, { x0: 0, y0: 0, x1: WORLD.w, y1: WORLD.h });
+          device.queue.submit([e.finish()]);
+        });
+        if (problem) return [problem];
+        const began = performance.now();
+        await device.queue.onSubmittedWorkDone();
+        if (performance.now() - began > FROZEN_MS) return [`one frame took ${((performance.now() - began) / 1000).toFixed(1)} s, which freezes the page: a loop goes on far too long`];
+      }
+      await new Promise(done => setTimeout(done, 50));       // a lost GPU is reported a little later, and wins
+      return [];
+    } finally { (sim as Simulation | null)?.destroy(); shared.world.destroy(); shared.params.destroy(); }
   }
 
   private writeWorld(data: ArrayBuffer, to: GPUBuffer, time: number, signals: Signals, objects: TrackedObject[], v?: Voice) {
@@ -316,9 +382,10 @@ fn filled(p: vec2f, middle: vec2f, r: f32) -> vec3f {
   render(time: number, dt: number, signals: Signals, objects: TrackedObject[]) {
     const { device, view, stage } = this;
     if (!view || this.stopped) return;
+    this.last = { time, signals, objects };
     stage.step(dt, objects, signals.beats, this.status);
     this.cast();
-    this.running += Math.max(-QUALITY_SPEED * dt, Math.min(QUALITY_SPEED * dt, this.quality - this.running));
+    this.running += Math.max(-QUALITY_SPEED * dt, Math.min(QUALITY_SPEED * dt, (this.fullQuality ? 1 : this.quality) - this.running));
     const scale = this.running < 0.6 ? LOW_SCALE : this.running > 0.95 ? SCALE : this.scale;
     if (scale !== this.scale) { this.scale = scale; this.resizeVoices(); }
 

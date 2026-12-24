@@ -38,7 +38,26 @@ export interface Simulation {
 export type Shared = { device: GPUDevice; world: GPUBuffer; params: GPUBuffer };
 
 export function shader(device: GPUDevice, label: string, code: string) {
-  return device.createShaderModule({ label, code });
+  const module = device.createShaderModule({ label, code });
+  watching?.push({ code, module });
+  return module;
+}
+
+let watching: { code: string; module: GPUShaderModule }[] | null = null;
+/** Notes the shaders that `make` creates, to read afterwards what is wrong with them, each with the line it is about. */
+export function watchShaders<T>(make: () => T): { made: T; mistakes: () => Promise<string[]> } {
+  const seen: NonNullable<typeof watching> = watching = [];
+  try {
+    return { made: make(), mistakes: async () => {
+      const found = new Set<string>();       // the same code is often in several shaders
+      for (const { code, module } of seen) for (const m of (await module.getCompilationInfo()).messages) {
+        if (m.type !== 'error') continue;
+        const line = code.split('\n')[m.lineNum - 1] ?? '', from = Math.max(0, m.linePos - 80);
+        found.add(`${m.message.split('\n')[0]}, in: ${line.slice(from, from + 160).trim()}`);
+      }
+      return [...found].slice(0, 8);
+    } };
+  } finally { watching = null; }
 }
 
 /** Compiles in the background, so a new effect never holds up the picture. `set` gets the pipeline. */

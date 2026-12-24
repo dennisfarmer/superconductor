@@ -1,7 +1,7 @@
 /** One conversation with Claude Code, for FluxDesigner's text box. The `claude` process stays open between messages, so
  *  they share their context and the server-side cache; if it stops, the next message resumes the same session.
  *
- *  It only ever uses the token in ~/.config/superconductor/claude-token (from `claude setup-token`), never the login or the API
+ *  It only ever uses the token in ~/.config/superconductor/ai-music-lab-claude-token (from `claude setup-token`), never the login or the API
  *  keys of whoever runs this: it gets a clean environment and a config folder of its own. It has no tools, so it can only answer. */
 import { spawn } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
@@ -38,14 +38,14 @@ export class Chat {
   get busy() { return !!this.pending; }
 
   /** Another `model` than last time goes on with the same conversation. */
-  ask(text: string, model: string): Promise<Answer> {
+  ask(text: string, model: string, patience = this.setup.patience): Promise<Answer> {
     if (this.pending) return Promise.reject(new Error('Claude is still answering'));
     if (model !== this.model) { this.stop(); this.model = model; }       // it is chosen when the process starts
     clearTimeout(this.rest);
     return new Promise((done, fail) => {
       try {
         const child = this.child ?? this.start();
-        this.pending = { done, fail, timer: setTimeout(() => this.stop('Claude took too long. Try again'), this.setup.patience) };
+        this.pending = { done, fail, timer: setTimeout(() => this.stop('Claude took too long. Try again'), patience) };
         child.stdin!.write(`${JSON.stringify({ type: 'user', message: { role: 'user', content: text }, parent_tool_use_id: null })}\n`);
       } catch (e) { fail(e as Error); }
     });
@@ -68,8 +68,8 @@ export class Chat {
 
   private start(): ChildProcess {
     const { folder, command } = this.setup, own = join(folder, 'claude');
-    try { this.token = readFileSync(join(folder, 'claude-token'), 'utf8').trim(); } catch { this.token = ''; }
-    if (!this.token) throw new Error(`There is no Claude token in ${join(folder, 'claude-token')}. Make one with: claude setup-token`);
+    try { this.token = readFileSync(join(folder, 'ai-music-lab-claude-token'), 'utf8').trim(); } catch { this.token = ''; }
+    if (!this.token) throw new Error(`There is no Claude token in ${join(folder, 'ai-music-lab-claude-token')}. Make one with: claude setup-token`);
     mkdirSync(own, { recursive: true, mode: 0o700 });
     // only what a program needs to run. No ANTHROPIC_API_KEY, which would win from the token and cost money
     const env: NodeJS.ProcessEnv = Object.fromEntries(['HOME', 'USER', 'PATH', 'TMPDIR', 'LANG', 'SystemRoot', 'USERPROFILE', 'APPDATA', 'TEMP'].flatMap(k => process.env[k] ? [[k, process.env[k]]] : []));

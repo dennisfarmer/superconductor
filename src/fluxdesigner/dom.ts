@@ -35,3 +35,14 @@ export function number(value: number, set: (value: number) => void, { min = -Inf
   return e;
 }
 export const niceStep = (range: number) => 10 ** Math.floor(Math.log10(Math.max(range, 1e-6) / 50));
+/** For what can't be undone: the first click asks, and a second one within 4 s does it. */
+export function twice(button: HTMLButtonElement, question: string, run: () => void): HTMLButtonElement {
+  const usual = button.textContent;
+  let asked = 0;
+  button.onclick = () => {
+    if (asked) { clearTimeout(asked); asked = 0; run(); return; }
+    button.textContent = question;
+    asked = window.setTimeout(() => { asked = 0; button.textContent = usual; }, 4000);
+  };
+  return button;
+}

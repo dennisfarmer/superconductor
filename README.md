@@ -73,8 +73,10 @@ The branch is checked out as `superconductor_graphics/`, next to
 Run `make flux`, or press **w** in the page, to change what the music does to an effect, by telling Fluxbot (Claude) what you want to see or by hand, and save that as a look. **[docs/fluxdesigner.md](docs/fluxdesigner.md)**
 explains it with pictures, and how to set up Fluxbot with a token of your own.
 
+- In **Create** mode Fluxbot rewrites the code of a copy, and what you keep becomes an effect in `created/`. Drafts may go over the budget below; the engine still
+  lowers the quality of whatever runs outside that mode. Their GPU time is that of the computer they were made on, not the Mac mini.
 - Only **singing sand** has all its reactions in FluxDesigner so far.
-- The Claude token lives in `~/.config/superconductor/claude-token`, outside the repository on purpose: never copy it in.
+- The Claude token lives in `~/.config/superconductor/ai-music-lab-claude-token`, outside the repository on purpose: never copy it in.
 
 ## Target hardware
 

@@ -1,8 +1,8 @@
 /** All effects at once, each with a picture. They fill the screen exactly, collection after collection. */
-import { PAGE_SIZE, thumbnail } from './sets.ts';
+import { labelOf, PAGE_SIZE, thumbnail } from './sets.ts';
 import type { Page } from './sets.ts';
 
-export class Overview<T extends { name: string }> {
+export class Overview<T extends { name: string; gpuMs?: number }> {
   private root: HTMLElement;
   private pages: Page<T>[];
   private choose: (effect: T) => void;
@@ -20,7 +20,7 @@ export class Overview<T extends { name: string }> {
       const card = document.createElement('button'), picture = document.createElement('img'), name = document.createElement('span'), key = document.createElement('kbd');
       picture.src = thumbnail(effect.name); picture.alt = '';
       picture.onerror = () => { picture.style.visibility = 'hidden'; };       // new effects have no picture yet
-      name.textContent = card.title = effect.name; key.textContent = page.extra ? '' : (page.effects.length > PAGE_SIZE ? `${Math.floor(i / PAGE_SIZE) + 1}/` : '') + (i % PAGE_SIZE + 1);      // page/key
+      name.textContent = card.title = labelOf(effect); key.textContent = page.extra ? '' : (page.effects.length > PAGE_SIZE ? `${Math.floor(i / PAGE_SIZE) + 1}/` : '') + (i % PAGE_SIZE + 1);      // page/key
       card.className = effect === current ? 'current' : '';
       card.style.setProperty('--hue', `${Math.round(p * 360 / this.pages.length)}`);      // a colour for each collection
       const { url, at } = this.source(effect);
