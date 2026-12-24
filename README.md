@@ -8,6 +8,7 @@ branch), written as code instead of node networks.
 
 ```bash
 make             # starts the page and opens it in Chrome, playing the test song: http://localhost:9110. Ctrl+C stops it
+make flux        # the same, but straight into FluxDesigner, the editor
 make safari      # the same in Safari
 make music       # in a second terminal: the local music server (small model), for live music
 ```
@@ -69,7 +70,7 @@ The branch is checked out as `superconductor_graphics/`, next to
 
 ![FluxDesigner](docs/images/fluxdesigner_overview.jpg)
 
-Press **w** to change what the music does to an effect, in sentences instead of code, and save that as a look. **[docs/fluxdesigner.md](docs/fluxdesigner.md)**
+Run `make flux`, or press **w** in the page, to change what the music does to an effect, in sentences instead of code or by asking Claude, and save that as a look. **[docs/fluxdesigner.md](docs/fluxdesigner.md)**
 explains it with pictures, and how to set up its "Ask Claude" box with a token of your own.
 
 - Only **singing sand** has all its reactions in FluxDesigner so far.

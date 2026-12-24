@@ -36,6 +36,7 @@ export class FluxDesigner {
   private history = new History();
   private timeline = new Timeline();
   private checked = 0;
+  private pageTitle = document.title;
   private chat = new ChatBox({
     effect: () => this.effect, look: () => this.wiring.look(), heard: () => this.history.range(),
     close: () => { this.showChat(false); (document.activeElement as HTMLElement | null)?.blur(); },
@@ -96,6 +97,7 @@ export class FluxDesigner {
   show(on: boolean) {
     this.isOpen = on; this.root.hidden = !on;
     document.body.classList.toggle('fluxdesigner', on);
+    document.title = on ? 'FluxDesigner' : this.pageTitle;
     if (!on) { this.check(); this.wiring.solo.clear(); }
     this.layout(); this.draw();
   }

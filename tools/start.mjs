@@ -1,5 +1,5 @@
 // Starts the page and opens it in a browser, on macOS, Windows and Linux. `make` runs this:
-//   node tools/start.mjs PORT chrome|safari|"app name"
+//   node tools/start.mjs PORT chrome|safari|"app name" [fluxdesigner]
 //   node tools/start.mjs PORT stop
 // Chrome gets a profile of its own (var/chrome), as only a Chrome started with the flag below plays sound
 // before the first click, and one that is already open ignores flags.
@@ -9,7 +9,9 @@ import { connect } from 'node:net';
 import { join, resolve } from 'node:path';
 import { createServer } from 'vite';
 
-const [port = '9110', what = 'chrome'] = process.argv.slice(2), url = `http://localhost:${port}`;
+const [port = '9110', what = 'chrome', tool] = process.argv.slice(2), url = `http://localhost:${port}`;
+// FluxDesigner opens with the one effect that it can change completely
+const start = tool === 'fluxdesigner' ? `${url}/?fluxdesigner&effect=singing%20sand` : url;
 const mac = process.platform === 'darwin', windows = process.platform === 'win32';
 
 const ours = () => fetch(url).then(r => r.text()).then(t => t.includes('SuperConductor Graphics'), () => false);
@@ -28,15 +30,15 @@ function chrome() {
 }
 
 async function open() {
-  const system = () => mac ? run('open', [url]) : windows ? run('explorer.exe', [url]) : run('xdg-open', [url]);
+  const system = () => mac ? run('open', [start]) : windows ? run('explorer.exe', [start]) : run('xdg-open', [start]);
   let ok;
   if (what === 'chrome') {
     const app = chrome();
     if (!app) { console.log('Google Chrome was not found; using the default browser, which may want a click before it plays sound'); ok = await system(); }
-    else ok = await run(app, [`--user-data-dir=${resolve('var/chrome')}`, '--autoplay-policy=no-user-gesture-required', '--no-first-run', '--no-default-browser-check', url]);
-  } else if (mac) ok = await run('open', ['-a', what === 'safari' ? 'Safari' : what, url]);
+    else ok = await run(app, [`--user-data-dir=${resolve('var/chrome')}`, '--autoplay-policy=no-user-gesture-required', '--no-first-run', '--no-default-browser-check', start]);
+  } else if (mac) ok = await run('open', ['-a', what === 'safari' ? 'Safari' : what, start]);
   else { console.log(`"${what}" can only be opened by name on macOS`); ok = false; }
-  if (!ok) console.log(`open ${url} yourself`);
+  if (!ok) console.log(`open ${start} yourself`);
 }
 
 /** Stops the page on this port, wherever it was started, and waits until the port is free. */

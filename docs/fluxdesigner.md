@@ -1,8 +1,8 @@
 # FluxDesigner
 
 FluxDesigner is the editor of SuperConductor's [graphics engine](graphics-engine.md). It's where you decide what the music does to a visual,
-without writing code. You see the music as moving graphs, connect it to what the visual can do, and save the result as a **look**.
-([Why the name?](#where-the-name-comes-from))
+without writing code. You see the music as moving graphs, connect it to what the visual can do, or just tell
+Claude what you want to see, and save the result as a **look**.
 
 ![FluxDesigner with its parts numbered](images/fluxdesigner_overview.jpg)
 
@@ -14,17 +14,20 @@ without writing code. You see the music as moving graphs, connect it to what the
 | **4** Song | Jump around in it, or repeat a part while you work on it |
 | **5** Connections | What the music does, one sentence each |
 | **6** Looks | Choose, name and save a look |
+| **7** Ask Claude | Say what you want to see, and Claude changes the connections and sliders for you. [Set it up once](#set-up-ask-claude) |
 
 ## Start
 
 You need Node.js and Google Chrome. In the `superconductor_graphics` folder:
 
 ```bash
-make
+make flux
 ```
 
-The page opens in Chrome and plays the test song. Press **9** and choose **singing sand**, then press **w** for FluxDesigner. Press **w** again to
-leave it. Everything works right away except Ask Claude, which needs [a token](#set-up-ask-claude).
+It opens in Chrome with **singing sand** and plays the test song. Ctrl+C in the terminal stops it.
+
+FluxDesigner and the viewer are the same page, so what you make is exactly what the audience sees. Press **w** to switch between them at any time,
+and **9** to choose another effect. Plain `make` starts in the viewer. Everything works right away except Ask Claude, which needs [a token](#set-up-ask-claude).
 
 Only **singing sand** can be changed completely so far. In other effects you can connect the sliders, but the reactions written in
 their code can't be muted or changed yet. FluxDesigner says so when that is the case.
@@ -132,26 +135,12 @@ Good to know:
 | You see | Do |
 |---|---|
 | "There is no Claude token in ..." | Do step 3 above |
-| "The claude command is not installed here" | Do step 1, then start `make` again in a new terminal |
+| "The claude command is not installed here" | Do step 1, then start it again in a new terminal |
 | A message about authentication or an invalid token | Make a new token: steps 2 and 3 |
-| "This only works while the page is run with make" | Start the page with `make` |
+| "This only works while the page is run with make" | Start it with `make flux` |
 | No sound, and still graphs | Click the page once; the browser waits for that. Press **space** if it is paused |
 | "To repeat a part, play a song" | Press **a** for a test song, or drop an audio file on the page |
 
-## Where the name comes from
-
-It's our take on TouchDesigner, by way of physics. Superconductors are famous for what they do with **magnetic flux**, which is roughly how much
-magnetic field passes through something:
-
-- **They push it out.** A material that becomes superconducting forces magnetic fields out of itself: the Meissner effect.
-- **They hold it in place.** Many superconductors let thin threads of field through and lock them there: flux pinning. That is how a magnet
-  can hover over a superconductor as if it were stuck in mid-air.
-
-A superconductor controls flux, and FluxDesigner is where you design it. Flux also means constant change, which suits visuals that never stop
-moving with the music.
-
-Superconductors have **zero electrical resistance**, too. So should the path from an idea to a visual. (Any resistance you do meet is a bug.)
-
-## Under the hood
+Superconductors have zero electrical resistance. So should the path from an idea to a visual.
 
 For how it works inside, and how to make another effect fully adjustable, see [graphics-engine.md](graphics-engine.md#connections-and-looks).

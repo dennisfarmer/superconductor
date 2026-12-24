@@ -3,6 +3,8 @@
 #   make            start the page and open it in Chrome, playing the test song: http://localhost:9110.
 #                   Ctrl+C stops it. Installs what it needs the first time. If it already runs in
 #                   another terminal, it is restarted in this one.
+#   make flux       the same, but straight into FluxDesigner, the editor (key w in the page).
+#                   make fluxdesigner does the same
 #   make safari     the same in Safari, which holds the sound back until a click or a key (macOS)
 #   make music      start the local music server with the small model, for live music (press s in the
 #                   page). Run it in a second terminal. MODEL=mrt2_base for the big one. Not on Windows.
@@ -29,7 +31,7 @@ else
 PLATFORM := linux
 endif
 
-.PHONY: graphics safari music stop test thumbnails docs
+.PHONY: graphics flux fluxdesigner safari music stop test thumbnails docs
 .DEFAULT_GOAL := graphics
 
 node_modules/.package-lock.json: package-lock.json
@@ -38,6 +40,9 @@ node_modules/.package-lock.json: package-lock.json
 
 graphics: node_modules/.package-lock.json
 	@node tools/start.mjs $(PORT) "$(BROWSER)"
+
+flux fluxdesigner: node_modules/.package-lock.json
+	@node tools/start.mjs $(PORT) "$(BROWSER)" fluxdesigner
 
 ifeq ($(PLATFORM),mac)
 safari: node_modules/.package-lock.json
