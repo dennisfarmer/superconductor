@@ -1,4 +1,4 @@
-# SuperConductor graphics, on macOS and Windows (Windows needs Node.js, Google Chrome and GNU make)
+# The SuperConductor graphics engine, on macOS and Windows (Windows needs Node.js, Google Chrome and GNU make)
 #
 #   make            start the page and open it in Chrome, playing the test song: http://localhost:9110.
 #                   Ctrl+C stops it. Installs what it needs the first time. If it already runs in

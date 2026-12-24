@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { LIMIT_MS, makeRoom } from '../src/core/budget.ts';
-import { MAX_AREAS, MAX_OWN, MAX_TAKES, reachOf, SLOTS, Stage, STAGE_PARAMS } from '../src/core/stage.ts';
-import type { Status } from '../src/core/stage.ts';
-import type { TrackedObject } from '../src/core/objects.ts';
+import { LIMIT_MS, makeRoom } from '../src/engine/budget.ts';
+import { MAX_AREAS, MAX_OWN, MAX_TAKES, reachOf, SLOTS, Stage, STAGE_PARAMS } from '../src/engine/stage.ts';
+import type { Status } from '../src/engine/stage.ts';
+import type { TrackedObject } from '../src/engine/objects.ts';
 
 const DT = 1 / 60, P = STAGE_PARAMS;
 const object = (key: string, x = .5, y = .5): TrackedObject => ({ key, x, y, vx: 0, vy: 0, radius: .04, presence: 1, color: [1, 1, 1], role: 0, hue: 0, target: 1, age: 0 });

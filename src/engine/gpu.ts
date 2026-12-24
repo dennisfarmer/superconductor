@@ -1,4 +1,5 @@
 /** Small WebGPU helpers shared by the engine and the two kinds of effect. */
+import { fieldsOf } from './connections.ts';
 import type { Effect } from './effect.ts';
 import { FORCES_WGSL } from './forces.wgsl.ts';
 import type { Rect } from './stage.ts';
@@ -53,7 +54,7 @@ export function limit(pass: GPURenderPassEncoder, part: Rect | null, w: number, 
 
 /** The start of every effect shader: the world, the sliders and the forces. */
 export function prelude(effect: Effect) {
-  const names = Object.keys(effect.params);
+  const names = fieldsOf(effect);
   return `${WORLD_WGSL}
 struct Params { ${(names.length ? names : ['unused']).map(n => `${n}: f32`).join(', ')} }
 @group(0) @binding(0) var<uniform> W: World;

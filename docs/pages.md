@@ -4,6 +4,10 @@
 
 All of them, with pictures, circle roles and sliders: [effects.md](effects.md), written from the code by `make docs`.
 
+## FluxDesigner
+
+Where looks are made, key `w`: [fluxdesigner.md](fluxdesigner.md).
+
 ## Test patterns: `test_patterns/glass_depth.html`
 
 They show how the display case's glass adds a second copy of bright shapes. How to open them, the

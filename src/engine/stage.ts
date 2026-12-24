@@ -1,5 +1,5 @@
 /** What is on the screen: a background effect, and round each object, if it has one, an effect of its own.
- *  Only numbers, no drawing: `engine.ts` runs the effects this asks for and `mixer.ts` mixes their pictures.
+ *  Only numbers, no drawing: `graphics-engine.ts` runs the effects this asks for and `mixer.ts` mixes their pictures.
  *
  *  Nothing here knows which effects exist or how they look, so any effect can change into any other. Two
  *  rules keep it free of jumps:

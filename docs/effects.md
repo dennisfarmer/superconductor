@@ -52,7 +52,7 @@ Ink whose colours follow the harmony and flow into each other, floating at three
 
 ![deep ink](../public/thumbs/deep-ink.jpg)
 
-`color ink` with seven heights instead of three, like looking down a well of ink. Towards the edges every colour settles on one slowly turning hue, and a faint light of that hue lines the rim, so LEDs under the table that copy the edge (core/leds.ts) shine in one family of colours.
+`color ink` with seven heights instead of three, like looking down a well of ink. Towards the edges every colour settles on one slowly turning hue, and a faint light of that hue lines the rim, so LEDs under the table that copy the edge (engine/leds.ts) shine in one family of colours.
 
 `src/effects/deep-ink.ts`, kind `fluid`. Circles act as: all, kick, snare, hats, melody, prism, sink.
 
@@ -82,7 +82,7 @@ Ink whose colours follow the harmony and flow into each other, floating at three
 
 ![object ink](../public/thumbs/object-ink.jpg)
 
-`deep ink` in which every object drips a colour of its own. An object's hue is chosen when it arrives, as far as possible from those already there, and stays (core/objects.ts). All hues turn together, slowly, so the colours keep shifting while no two objects ever share one.
+`deep ink` in which every object drips a colour of its own. An object's hue is chosen when it arrives, as far as possible from those already there, and stays (engine/objects.ts). All hues turn together, slowly, so the colours keep shifting while no two objects ever share one.
 
 `src/effects/object-ink.ts`, kind `fluid`. Circles act as: all, kick, snare, hats, melody, prism, sink.
 
@@ -381,11 +381,32 @@ Sand on a vibrating plate (a Chladni plate), from above. It gathers on the lines
 | `detail` | chord | How many lines a figure has. The chord decides which figure it is. | 1 |
 | `purity` | chord | How much the strongest notes decide the figure. High: only they count. Low: all of them mix. | 3 |
 | `creep` | nothing: random | How fast grains wander along the lines, each at its own random pace. | 420 |
-| `shake` | loudness | How much the sand trembles where the plate moves. | 600 |
+| `shake` | loudness | How much the sand trembles where the plate moves. Loudness adds to this. | 36 |
 | `toss` | kick | How far grains are thrown up, in TV pixels. | 130 |
 | `crack` | snare | Strength of the jagged white crack. It starts somewhere new, at random, each time. | 1 |
 | `sparkle` | hi-hat | Brightness of the single grains that glint. Which ones is random. | 1 |
+| `shimmer` | nothing: a fixed setting | Grains that glint all the time, without a hi-hat. | 0 |
+| `gleam` | brightness of the sound | How pale and bright the lit side of each line is. | 0.45 |
 | `brightness` | nothing: a fixed setting | Brightness of the sand. | 0.03 |
+| `bank` | bass | Circles that act as a shaker: how far out the bank of sand round them stands. | 0 |
+| `tremble` | loudness | Circles that act as a shaker: how much the sand round them trembles. | 200 |
+
+At a moment:
+
+- `leap`, the sand leaps: Some of the grains are thrown up and fall back. `toss` is how far.
+- `split`, the plate cracks: A jagged white crack runs out from a new place. `crack` is how strong it looks.
+- `glint`, grains glint: Single grains flash. `sparkle` is how bright.
+
+What the music does, until it is changed in FluxDesigner (key w):
+
+- On every kick, the sand leaps.
+- On every snare, the plate cracks, the same every time.
+- On every hi-hat, grains glint.
+- When loudness goes from 0 to 1, shake goes from 36 to 636, in 0 s and back in 0 s.
+- When brightness goes from 0 to 1, gleam goes from 0.45 to 1, in 0 s and back in 0 s.
+- When bass goes from 0 to 1, bank goes from 0 to 1, in 0 s and back in 0 s.
+- When loudness goes from 0 to 1, tremble goes from 200 to 1100, in 0 s and back in 0 s.
+- Built in: The chord draws the figure. Without it the plate keeps to one plain figure.
 
 ### loom
 

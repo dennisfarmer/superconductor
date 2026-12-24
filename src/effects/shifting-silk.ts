@@ -1,5 +1,5 @@
 /** `marbled silk` in which the gold stays gold and its second colour, violet there, never stops changing. */
-import type { FluidEffect } from '../core/effect.ts';
+import type { FluidEffect } from '../engine/effect.ts';
 import { marbledSilk, silkWgsl } from './marbled-silk.ts';
 
 const { violet, ...params } = structuredClone(marbledSilk.params);

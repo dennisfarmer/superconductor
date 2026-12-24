@@ -1,6 +1,16 @@
-# The framework
+# The graphics engine
 
-All effects run on the code in `src/core/`. An effect is one file in `src/effects/`, listed in
+SuperConductor's graphics engine is our own, written from scratch in TypeScript and WGSL on WebGPU. It simulates and draws music-reactive
+visuals at 4K and 60 fps, on the same GPU that generates the music. It has:
+
+- **Simulation on the GPU:** particles, fluids, trail networks and scenes, in fixed steps of 1/120 s
+- **A compositor:** up to five effects on the screen at once, blended as light
+- **Post-processing:** glow, tone mapping and HDR output
+- **A frame budget:** it measures GPU time and lowers quality before the music suffers
+- **Live inputs:** music analysis, tracked objects, and connections between music and picture that can be edited while it runs
+- **FluxDesigner**, its editor: [fluxdesigner.md](/docs/fluxdesigner.md)
+
+All effects run on the code in `src/engine/`. An effect is one file in `src/effects/`, listed in
 `src/effects/index.ts`; it never touches WebGPU itself.
 
 ```
@@ -14,7 +24,8 @@ sliders ─────────► P ─────────────
 | File | Holds |
 |---|---|
 | `effect.ts` | What an effect has to provide. Start here |
-| `engine.ts` | The frame: runs the effects that are needed, 120 Hz steps, glow, final picture, GPU timing |
+| `graphics-engine.ts` | The frame: runs the effects that are needed, 120 Hz steps, glow, final picture, GPU timing |
+| `connections.ts` | What the music does to an effect, as data: connections, looks, mute and solo. No drawing |
 | `stage.ts` | What is on the screen: changes of background, and effects round objects. Their sliders. No drawing |
 | `mixer.ts` | One picture from several effects |
 | `particles.ts` | Particle effects, and the dust inside scenes |
@@ -79,7 +90,7 @@ and the mixer gives every pixel a share of each.
   the objects. `stage.show(effect, { seconds: 12, spread: 0 })` overrides the sliders once.
 - **Round an object:** `stage.choose(key, effect)`, or null to take it away. `stage.auto = [effects]` gives every object
   one by itself. An effect only notices the objects that have it; the background notices all (`behind`).
-- **HDR** (`h`, `hdr.ts`): only the last step in `engine.ts` knows about it, so every effect has it. Light up to 0.6 looks the same
+- **HDR** (`h`, `hdr.ts`): only the last step in `graphics-engine.ts` knows about it, so every effect has it. Light up to 0.6 looks the same
   as without; above that it goes on past white. Measured over 12 effects, highlights (the top 1-2%) are mostly at 1 to 2.5.
 - **Sliders:** `STAGE_PARAMS` in `stage.ts`, shown with `e`, and with `p` under the effect's own.
 
@@ -100,6 +111,29 @@ stalls. Give it names to check only those. The unit tests in `tests/stage.test.t
 with ferrofluid and marbled silk in two more 7.2; halfway into color ink 12. An effect round an object is only drawn there,
 but still simulated everywhere. Above 6 ms the quality drops as usual. Not measured on the Mac mini beside the model.
 
+## Connections and looks
+
+FluxDesigner (`src/fluxdesigner/`, key `w`) can only change what isn't fixed in a shader. So an effect should say *what it can do*, and leave
+*when it does it* to `connections`. `singing-sand` is the example.
+
+- **More or less of something:** a slider in `params`. Its value is where it rests; connections add to it, together, within its range.
+- **Something at one moment:** `triggers`. In WGSL `P.leap` is how strong the last one was and `P.leapAge` the seconds since. Use these, not
+  `W.kick` and `W.kickAge`. A name may not be a WGSL word, and `nameAge` must be free.
+- **Part of the form itself**, such as the chord that draws a figure, or one stream for each note: read it from `W` as before, and
+  list it in `reactions`. `P.name` goes from 1 to 0 when it is muted; multiply by it.
+- `connections` holds what the music does at first. Signals and moments to choose from are `LEVELS` and `MOMENTS` in `connections.ts`.
+
+To convert an effect: move each `W.kick`, `W.level` and so on out of its shader this way, with first connections that give the same
+numbers, and compare them with the old formulas while made-up music plays. `rise: 0, fall: 0` follows a signal exactly.
+
+A look (`looks/EFFECT/NAME.json`) has `sliders` (only those that differ), `connections` and `off` (muted reactions). In a connection `by` is what is
+added at most, not where it ends up, and `rise` and `fall` are the seconds until it is 95% there.
+`tools/looks-plugin.ts` reads and saves them, so that needs the dev server.
+
+"Ask Claude": `src/fluxdesigner/brief.ts` tells Claude what the effect can do, from the same `params`, `triggers`, `reactions` and their `about` texts, so clear texts
+make better answers. The brief must stay the same during a conversation, or the cache is lost; what changes goes in each message.
+`tools/claude-chat.ts` runs the process, and its tests use a stand-in, so they need no account.
+
 ## Adding an effect
 
 1. Copy the closest example, rename it, and add it to the page it belongs to in `src/effects/index.ts` (more than
@@ -109,6 +143,7 @@ but still simulated everywhere. Above 6 ms the quality drops as usual. Not measu
 3. Put anything worth tuning in `params`. Each gets a slider and is `P.name` in WGSL. `from` names what drives it (a
    part of the music, circles, random, or nothing) and `about` says in plain words what the slider changes; both
    are shown under it, and the types insist on them.
+   Put what the music does in `connections` (above), so it can be changed in FluxDesigner.
 4. Check it without the TV. This prints shader errors and the GPU time, and saves a picture:
    ```bash
    node tools/screenshot.mjs "http://localhost:9110/?effect=NAME" out.png 10 '[{"x":0.3,"y":0.4,"radius":0.04,"role":0}]'

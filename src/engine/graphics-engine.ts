@@ -1,6 +1,9 @@
-/** Runs the effects `stage.ts` asks for, usually one: fixed-step physics and each effect's own drawing, then
+/** The graphics engine: SuperConductor's own real-time renderer, on WebGPU.
+ *
+ *  Runs the effects `stage.ts` asks for, usually one: fixed-step physics and each effect's own drawing, then
  *  one mixed picture if there are several (`mixer.ts`), glow and the final picture. bench/README.md has the measurements behind each choice. */
 import { makeRoom } from './budget.ts';
+import { wiringOf } from './connections.ts';
 import type { Effect } from './effect.ts';
 import { Fluid } from './fluid.ts';
 import { bind, FULLSCREEN, fullscreenPass, LIGHT, lightTexture, shader } from './gpu.ts';
@@ -34,7 +37,7 @@ type Voice = {
 };
 const simulate = (shared: Shared, e: Effect): Simulation => e.kind === 'particles' ? new Particles(shared, e, e) : e.kind === 'fluid' ? new Fluid(shared, e) : e.kind === 'trails' ? new Trails(shared, e) : new Scene(shared, e);
 
-export class Engine {
+export class GraphicsEngine {
   /** GPU time of recent frames in ms, or 0 if the browser can't measure it. */
   gpuMs = 0;
   /** 0.2-1: how much of each effect should run (budget.ts). `running` follows it smoothly. */
@@ -62,7 +65,7 @@ export class Engine {
   private format = navigator.gpu.getPreferredCanvasFormat();
   private hdrOn = false;
   private sampler: GPUSampler;
-  private view: ReturnType<Engine['makeView']> | null = null;
+  private view: ReturnType<GraphicsEngine['makeView']> | null = null;
   private canvasSize = { w: 0, h: 0 };
   private scale = SCALE;
   private timing: { set: GPUQuerySet; resolve: GPUBuffer; free: GPUBuffer[] } | null = null;
@@ -71,7 +74,7 @@ export class Engine {
   private stepCount = 0;
   private stopped = false;
 
-  static async create(canvas: HTMLCanvasElement, stage: Stage<Effect>): Promise<Engine> {
+  static async create(canvas: HTMLCanvasElement, stage: Stage<Effect>): Promise<GraphicsEngine> {
     const adapter = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' });
     if (!adapter) throw new Error('WebGPU is not available in this browser');
     if (!adapter.features.has('rg11b10ufloat-renderable')) throw new Error('this GPU cannot draw to rg11b10ufloat');
@@ -79,7 +82,7 @@ export class Engine {
       requiredFeatures: (['rg11b10ufloat-renderable', 'timestamp-query'] as GPUFeatureName[]).filter(f => adapter.features.has(f)),
       requiredLimits: { maxStorageBufferBindingSize: adapter.limits.maxStorageBufferBindingSize, maxBufferSize: adapter.limits.maxBufferSize },
     });
-    return new Engine(device, canvas, stage);
+    return new GraphicsEngine(device, canvas, stage);
   }
 
   /** Resolves if the GPU connection is lost, so the page can start over. */
@@ -335,7 +338,7 @@ fn filled(p: vec2f, middle: vec2f, r: f32) -> vec3f {
       }
       for (const key of v.felt.keys()) if (!objects.some(o => o.key === key)) v.felt.delete(key);
       this.writeWorld(v.worldData, v.shared.world, time, signals, objects, v);
-      device.queue.writeBuffer(v.shared.params, 0, new Float32Array(Object.values(v.effect.params).map(p => p.value)));
+      device.queue.writeBuffer(v.shared.params, 0, wiringOf(v.effect).update(signals, dt));
     }
     this.writeWorld(this.worldData, this.world, time, signals, objects);
     this.writeFills(view.size, objects, dt);

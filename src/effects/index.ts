@@ -1,8 +1,8 @@
 /** Every effect, in collections that belong together. A collection can hold any number; past eight it gets more
  *  pages. Keys 1 to 8 choose, 0 is the next page, 9 shows all. docs/effects.md lists each effect, and
  *  `make thumbnails` takes the pictures for the overview. */
-import type { Effect } from '../core/effect.ts';
-import type { Page } from '../core/sets.ts';
+import type { Effect } from '../engine/effect.ts';
+import type { Page } from '../engine/sets.ts';
 import { aquariumBright } from './aquarium-bright.ts';
 import { aquarium } from './aquarium.ts';
 import { circuit } from './circuit.ts';

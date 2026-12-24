@@ -1,6 +1,6 @@
 /** A bright Frutiger Aero aquarium from the side: sunlit aqua water, glossy fish and bubbles, swooshes of light and
  *  bright green plants. Fish school with their own kind and react to objects by role. */
-import type { SceneEffect } from '../core/effect.ts';
+import type { SceneEffect } from '../engine/effect.ts';
 
 const FISH = 230;
 

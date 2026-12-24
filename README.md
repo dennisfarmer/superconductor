@@ -1,7 +1,7 @@
-# SuperConductor: Graphics
+# SuperConductor: Graphics Engine
 
-A small real-time graphics library that visualizes SuperConductor's music, running on a
-Mac mini at 4K. It covers the same ground as the TouchDesigner visualizers (`touchdesigner`
+A real-time graphics engine, built from scratch on WebGPU, that visualizes SuperConductor's music as it is
+generated. It runs on a Mac mini at 4K. It covers the same ground as the TouchDesigner visualizers (`touchdesigner`
 branch), written as code instead of node networks.
 
 ## Running it
@@ -20,7 +20,7 @@ loom, ferrofluid and ink, with right-click and switching effects. The page reloa
 edited, which stops the music. The benchmarks and GPU budget were measured in Chrome. Open one copy at a
 time: two compete for the GPU.
 
-New here? Start with [HANDOFF.md](HANDOFF.md). All effects, with pictures and sliders: [docs/effects.md](docs/effects.md).
+New here? Start with [the graphics engine](docs/graphics-engine.md) and [FluxDesigner, its editor](docs/fluxdesigner.md). All effects, with pictures and sliders: [docs/effects.md](docs/effects.md).
 
 **Music:** press **s** for the local SuperConductor (start it with `make server` in `superconductor_server`; a
 panel sets prompts, temperature and tempo), **a** for the test songs (press again for the next one; the menu lists them) or drop any audio file on the page, **b** for a
@@ -49,6 +49,7 @@ page says so. On 2026-12-23 Dennis heard nothing in Safari; the cause isn't know
 | `t` / `r` | Hide the text / the circles (they still work) |
 | `l` | Preview of the LED strip under the table: its light on the floor, from the picture's edge |
 | `h` | HDR on or off: the brightest light goes beyond white, on a screen that can show it. Off at first |
+| `w` | **FluxDesigner:** see what the music does, change what it does to the effect, and save that as a look ([docs/fluxdesigner.md](docs/fluxdesigner.md)) |
 | `p` / `e` | Sliders of the effects on screen, with a button to reset them / only those for transitions and circles with their own effect |
 | `y` | Opens the video an effect was modelled on, at the right moment, if there is one. In view all (`9`) the extras show it as ▶ and a time. The list is `src/effects/sources.ts` |
 | `d` | Two objects that move by themselves |
@@ -57,12 +58,22 @@ page says so. On 2026-12-23 Dennis heard nothing in Safari; the cause isn't know
 
 Circles, their roles and own effects, the background effect and what is hidden are remembered between visits.
 The first visit starts with object ink. Circles are labelled musiccoca1, musiccoca2 and so on; right-click one to see what it acts as.
-Address options: `?effect=name`, `?clean` (no text or circles), `?demo`, `?own` (like `o`), `?hdr`, `?music=beat` or `live`, `?tracking=ws://host:port/path`.
+Address options: `?effect=name`, `?clean` (no text or circles), `?fluxdesigner`, `?look=name` (one of the effect's looks), `?demo`, `?own` (like `o`), `?hdr`, `?music=beat` or `live`, `?tracking=ws://host:port/path`.
 `npm test` runs the unit tests, `npm run check` the types. `npm run fake-tracking` imitates the
 client's tracking on port 9111.
 
 The branch is checked out as `superconductor_graphics/`, next to
 `superconductor_client/`, by `make worktrees` in the client.
+
+## FluxDesigner
+
+![FluxDesigner](docs/images/fluxdesigner_overview.jpg)
+
+Press **w** to change what the music does to an effect, in sentences instead of code, and save that as a look. **[docs/fluxdesigner.md](docs/fluxdesigner.md)**
+explains it with pictures, and how to set up its "Ask Claude" box with a token of your own.
+
+- Only **singing sand** has all its reactions in FluxDesigner so far.
+- The Claude token lives in `~/.config/superconductor/claude-token`, outside the repository on purpose: never copy it in.
 
 ## Target hardware
 
@@ -119,7 +130,7 @@ What the TV reports with that mode on:
 
 **HDR:** the TV accepts 4K60 HDR, but it hasn't been tried. At 4K60, HDMI 2.0 has no room for
 10-bit RGB, so HDR uses reduced colour resolution (4:2:2 or 4:2:0). The plan is SDR.
-The page has an HDR mode (`h`, `src/core/hdr.ts`), off by default. On 2026-12-23 macOS reported HDR range for the MacBook's
+The page has an HDR mode (`h`, `src/engine/hdr.ts`), off by default. On 2026-12-23 macOS reported HDR range for the MacBook's
 own screen and none for the ASUS VG34V. Not tried on the TV, and its cost on the Mac mini isn't measured.
 
 The TV's raw EDID with the 2.0 mode on, to compare against if something changes:
@@ -179,7 +190,7 @@ size, colour and `presence` (0-1, fading in and out). Up to 16 at once. An effec
 test circle from a real object.
 
 - **Tracking** comes from the client's `ws://localhost:9100/ws/tracking`, about 15 times a second.
-  `src/core/objects.ts` keeps objects moving in between, using their measured velocity.
+  `src/engine/objects.ts` keeps objects moving in between, using their measured velocity.
 - **Calibration** (`c`): put one object in each of four circles and press space. It handles a camera
   at an angle, rotated or mirrored, and is remembered. Tested with simulated positions only.
 - The object detector also runs on the GPU (WebGPU, in the Tracking page). If it runs on the Mac
@@ -187,9 +198,9 @@ test circle from a real object.
 
 Tracked objects always take an effect's first role for now. Only test circles can change theirs.
 
-## The framework
+## The graphics engine
 
-Every effect is one file on shared code: [docs/framework.md](docs/framework.md) explains it, how to add
+Every effect is one file that runs on the graphics engine (`src/engine/`). [docs/graphics-engine.md](docs/graphics-engine.md) explains it, how to add
 an effect, and what has been learned so far. **Read it before writing an effect.**
 
 ## Design

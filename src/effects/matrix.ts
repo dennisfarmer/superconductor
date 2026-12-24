@@ -5,8 +5,8 @@
  *
  *  All the matrix effects share this rain (`makeMatrix`) and differ in their symbols, their colours, or how the
  *  grid is laid out in space. */
-import type { Param, SceneEffect } from '../core/effect.ts';
-import type { Glyphs } from '../core/glyphs.ts';
+import type { Param, SceneEffect } from '../engine/effect.ts';
+import type { Glyphs } from '../engine/glyphs.ts';
 import { NEON } from './neon.wgsl.ts';
 
 const COLS = 72, ROWS = 36, DROPS = 3, SPARKS = 192, CELLS = COLS * ROWS;

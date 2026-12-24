@@ -2,7 +2,7 @@
  *  plucks its string, which swings slowly and rings out. Kicks run along the low strings, snares
  *  shoot a cross-thread through them, hats glint, and a faint shuttle crosses on every beat.
  *  Thin level lines on black are what the display case's glass doubles best. */
-import type { SceneEffect } from '../core/effect.ts';
+import type { SceneEffect } from '../engine/effect.ts';
 
 const STRINGS = 48, WEFTS = 6, KICKS = 4, HATS = 4, GHOSTS = 7, STEPS = 240;
 

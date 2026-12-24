@@ -2,7 +2,7 @@
  *  belongs to a note and lights up in its colour when it sounds. The largest one says superconductivity (超伝導)
  *  and lights on kicks. Snares make the signs flicker, and hi-hats throw up splashes. Objects feed the signs
  *  round them through crackling arcs, light the wet street in their colour, and set signs swinging as they pass. */
-import type { SceneEffect } from '../core/effect.ts';
+import type { SceneEffect } from '../engine/effect.ts';
 import { NEON } from './neon.wgsl.ts';
 
 /** Superconductivity first. Then: electric brain, bar, music, noodles, medicine, future, Tokyo, light, electricity, dream,

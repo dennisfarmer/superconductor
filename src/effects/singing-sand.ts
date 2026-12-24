@@ -1,7 +1,9 @@
 /** Sand on a vibrating plate (a Chladni plate), from above. It gathers on the lines where the plate
  *  stands still. Every pitch class has its own vibration, so a chord draws a figure and the next
- *  chord redraws it. Kicks throw the sand up, snares crack the plate, hats glint. */
-import type { ParticleEffect } from '../core/effect.ts';
+ *  chord redraws it. Kicks throw the sand up, snares crack the plate, hats glint.
+ *
+ *  What the music does is in `connections`, not in the shader, so FluxDesigner (key w) can change all of it. */
+import type { ParticleEffect } from '../engine/effect.ts';
 
 export const singingSand: ParticleEffect = {
   kind: 'particles',
@@ -19,17 +21,43 @@ export const singingSand: ParticleEffect = {
       from: 'chord', about: 'How much the strongest notes decide the figure. High: only they count. Low: all of them mix.' },
     creep: { value: 420, min: 0, max: 1500,
       from: 'nothing: random', about: 'How fast grains wander along the lines, each at its own random pace.' },
-    shake: { value: 600, min: 0, max: 4000,
-      from: 'loudness', about: 'How much the sand trembles where the plate moves.' },
+    shake: { value: 36, min: 0, max: 4000,
+      from: 'loudness', about: 'How much the sand trembles where the plate moves. Loudness adds to this.' },
     toss: { value: 130, min: 0, max: 400,
       from: 'kick', about: 'How far grains are thrown up, in TV pixels.' },
     crack: { value: 1, min: 0, max: 3,
       from: 'snare', about: 'Strength of the jagged white crack. It starts somewhere new, at random, each time.' },
     sparkle: { value: 1, min: 0, max: 4,
       from: 'hi-hat', about: 'Brightness of the single grains that glint. Which ones is random.' },
+    shimmer: { value: 0, min: 0, max: 2,
+      from: 'nothing: a fixed setting', about: 'Grains that glint all the time, without a hi-hat.' },
+    gleam: { value: 0.45, min: 0, max: 1.5,
+      from: 'brightness of the sound', about: 'How pale and bright the lit side of each line is.' },
     brightness: { value: 0.03, min: 0.005, max: 0.15,
       from: 'nothing: a fixed setting', about: 'Brightness of the sand.' },
+    bank: { value: 0, min: 0, max: 2,
+      from: 'bass', about: 'Circles that act as a shaker: how far out the bank of sand round them stands.' },
+    tremble: { value: 200, min: 0, max: 3000,
+      from: 'loudness', about: 'Circles that act as a shaker: how much the sand round them trembles.' },
   },
+  triggers: {
+    leap: { label: 'the sand leaps', about: 'Some of the grains are thrown up and fall back. `toss` is how far.' },
+    split: { label: 'the plate cracks', about: 'A jagged white crack runs out from a new place. `crack` is how strong it looks.' },
+    glint: { label: 'grains glint', about: 'Single grains flash. `sparkle` is how bright.' },
+  },
+  reactions: {
+    figure: { from: 'chord', about: 'The chord draws the figure. Without it the plate keeps to one plain figure.' },
+  },
+  connections: [
+    { when: 'kick', moves: 'leap', by: 1 },
+    { when: 'snare', moves: 'split', by: 1, same: true },
+    { when: 'hat', moves: 'glint', by: 1 },
+    // loudness, bass and brightness are already smooth, so these follow them at once
+    { when: 'loudness', from: 0, to: 1, moves: 'shake', by: 600, rise: 0, fall: 0 },
+    { when: 'brightness', from: 0, to: 1, moves: 'gleam', by: 0.55, rise: 0, fall: 0 },
+    { when: 'bass', from: 0, to: 1, moves: 'bank', by: 1, rise: 0, fall: 0 },
+    { when: 'loudness', from: 0, to: 1, moves: 'tremble', by: 900, rise: 0, fall: 0 },
+  ],
   wgsl: /* wgsl */ `
 const PI = 3.14159265;
 const MIDDLE = vec2f(1920., 1080.);
@@ -49,12 +77,12 @@ fn plate(p: vec2f) -> vec3f {
   let unit = PI * P.detail / MIDDLE;
   let q = (p - MIDDLE) * unit;
   var top = 0.;
-  for (var i = 0u; i < 12u; i++) { top = max(top, harmony(i)); }
+  for (var i = 0u; i < 12u; i++) { top = max(top, harmony(i) * P.figure); }
   let silent = 1. - smoothstep(.02, .15, top);
   var sum = vec3f(0.);
   var power = 0.;
   for (var i = 0u; i < 12u; i++) {
-    var w = max(0., pow(harmony(i) / max(top, .02), P.purity) - .03) * (1. - silent);
+    var w = max(0., pow(harmony(i) * P.figure / max(top, .02), P.purity) - .03) * (1. - silent);
     if (i == 8u) { w += silent; }      // something to show when nothing sounds
     if (w <= 0.) { continue; }
     let m = MODES[i];
@@ -92,26 +120,25 @@ fn place(i: u32) -> f32 { return (rand(i * 3u + 1u) + rand(i * 3u + 2u) + rand(i
 fn hop(i: u32) -> vec2f {
   if (rand(i + 77u) > .06) { return vec2f(0.); }
   let time = .2 + .28 * rand(i + 5u);
-  let x = W.kickAge / time;
+  let x = P.leapAge / time;
   if (x >= 1.) { return vec2f(0.); }
-  let strength = W.kick * exp(6. * W.kickAge);   // as it was when it struck
-  return strength * vec2f(4. * x * (1. - x), 4. * (1. - 2. * x) / time);
+  return P.leap * vec2f(4. * x * (1. - x), 4. * (1. - 2. * x) / time);
 }
 
 // a jagged crack that runs out from one point, somewhere else for each snare.
 // xy: the way across it, z: distance to it, w: strength
 fn crack(p: vec2f) -> vec4f {
   var best = vec4f(0., 0., 1e4, 0.);
-  if (W.snareAge > CRACK_TIME) { return best; }
-  let n = u32(max(0., floor(W.beats - W.snareAge * 2. + .25)));   // stays the same while it runs
+  if (P.splitAge > CRACK_TIME) { return best; }
+  let n = u32(max(0., floor(W.beats - P.splitAge * 2. + .25)));   // stays the same while it runs
   let start = MIDDLE + (vec2f(rand(n * 9u + 1u), rand(n * 9u + 2u)) - .5) * vec2f(1900., 900.);
   let d = p - start;
-  let fade = 1. - W.snareAge / CRACK_TIME;
+  let fade = P.split * (1. - P.splitAge / CRACK_TIME);
   for (var k = 0u; k < 3u; k++) {
     let along = turn((f32(k) + .7 * rand(n * 9u + 3u + k)) * 2.1 + rand(n * 9u + 7u) * 6.3);
     let across = vec2f(-along.y, along.x);
     let s = dot(d, along);
-    if (s < 0. || s > W.snareAge * 9000.) { continue; }
+    if (s < 0. || s > P.splitAge * 9000.) { continue; }
     let j = s / 130.;
     let seed = n * 97u + k * 1013u + u32(j);
     let ends = (vec2f(rand(seed), rand(seed + 1u)) - .5) * 130. * min(1., j);
@@ -133,7 +160,7 @@ fn force(p: vec2f, v: vec2f, i: u32) -> vec2f {
 
   // the plate shakes grains that are off the lines, more when it is loud
   let any = turn(rand(i * 13u + W.step * 6007u) * 6.2832);
-  var jitter = P.shake * (.06 + W.level) * (min(abs(u.x), 1.) + .06);
+  var jitter = P.shake * (min(abs(u.x), 1.) + .06);
 
   let cut = crack(p);
   let near = cut.w * exp(-abs(cut.z) / 110.) * P.crack;
@@ -151,9 +178,9 @@ fn force(p: vec2f, v: vec2f, i: u32) -> vec2f {
       // sand is shaken out to a trembling, scalloped bank, which jumps with the bass
       let shaken = o.presence * (1. - smoothstep(2.6, 3.4, edge));
       let scallop = cos(atan2(d.y, d.x) * 11.) * sin(W.time * 2.5);
-      let want = o.radius * (1.7 + .3 * pow(rand(i + 23u), 3.) + (.5 + .35 * scallop) * W.bass);
+      let want = o.radius * (1.7 + .3 * pow(rand(i + 23u), 3.) + (.5 + .35 * scallop) * P.bank);
       go = mix(go, n * clamp((want - r) * 8., -500., 1100.), shaken);
-      jitter = mix(jitter, 200. + 900. * W.level, shaken);
+      jitter = mix(jitter, P.tremble, shaken);
     } else if (o.role == 2u) {
       // grains line up in spokes, like iron filings
       let pull = o.presence * (1. - smoothstep(3., 5.5, edge));
@@ -184,7 +211,7 @@ fn color(p: vec2f, v: vec2f, i: u32) -> vec3f {
   // each line is a small ridge, lit from the top left
   let lit = dot(u.yz / slope, normalize(vec2f(-.5, -.85))) * clamp(u.x / slope / P.width * 1.6, -1., 1.);
   var c = mix(vec3f(.62, .20, .045), vec3f(1., .60, .21), smoothstep(-.8, .3, lit));
-  c = mix(c, vec3f(1., .88, .68), smoothstep(.1, 1., lit) * (.45 + .55 * W.brightness));
+  c = mix(c, vec3f(1., .88, .68), smoothstep(.1, 1., lit) * P.gleam);
   c *= .5 + rand(i + 41u);
   // grains on their way are dim copper, so the lines stand out
   let stray = smoothstep(1., 5., abs(u.x) / slope / P.width);
@@ -202,7 +229,7 @@ fn color(p: vec2f, v: vec2f, i: u32) -> vec3f {
   c = mix(c, vec3f(.72, .87, 1.) * 4., min(1., cut.w * exp(-abs(cut.z) / 18.) * P.crack));
 
   // hats: a few grains at a time catch the light
-  if ((hash(i * 7u + u32(W.time * 20.) * 7919u) & 255u) == 0u) { c += vec3f(1., .97, .9) * 60. * W.hat * P.sparkle; }
+  if ((hash(i * 7u + u32(W.time * 20.) * 7919u) & 255u) == 0u) { c += vec3f(1., .97, .9) * 60. * (P.glint * exp(-14. * P.glintAge) * P.sparkle + P.shimmer); }
   // with fewer grains running, each is brighter
   return c * P.brightness * min(700000. / f32(W.particleCount), 3.);
 }`,

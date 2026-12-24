@@ -1,7 +1,7 @@
 /** A living network of glowing threads that grows between the objects. Every beat runs outward along
  *  the threads as light, kicks make them swell and branch, snares cut them, hats glint at the tips,
  *  and notes are fruiting bodies in the colour of their pitch. Energy sets how dense it all is. */
-import type { TrailsEffect } from '../core/effect.ts';
+import type { TrailsEffect } from '../engine/effect.ts';
 
 export const mycelium: TrailsEffect = {
   kind: 'trails',

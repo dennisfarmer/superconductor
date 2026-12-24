@@ -2,7 +2,7 @@
  *  themselves between stars that sound together or one after another: a chord is a constellation, a
  *  melody a path, and the lines of the last bars fade slowly. Points and thin lines on black, because
  *  the display case's glass gives those the most depth (README, Visual reference: depth). */
-import type { SceneEffect } from '../core/effect.ts';
+import type { SceneEffect } from '../engine/effect.ts';
 
 const STARS = 288, METEORS = 3;       // six stars for each of the 48 notes
 

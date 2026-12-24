@@ -3,7 +3,7 @@
  *  silver pipes, patches of sky), and every pixel looks it up at its own place plus the slope of the
  *  water there. Where the slope changes fast the lookup folds back on itself, and that alone makes the
  *  ovals, nested rings and packs of fine lines. */
-import type { SceneEffect } from '../core/effect.ts';
+import type { SceneEffect } from '../engine/effect.ts';
 
 const WAVES = 16, KICKS = 4, SNARES = 2, OBJECTS = 16;
 const KICK = 1 + WAVES, SNARE = KICK + KICKS, WAKE = SNARE + SNARES;

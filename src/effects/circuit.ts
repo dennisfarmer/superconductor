@@ -1,7 +1,7 @@
 /** A dark circuit board from above. Three chips send light along the copper: every trace belongs to a note and
  *  carries a pulse outward when it sounds, kicks send a hot surge through many traces at once, snares spark at
  *  the holes where traces end, and the largest chip shows the spectrum. */
-import type { SceneEffect } from '../core/effect.ts';
+import type { SceneEffect } from '../engine/effect.ts';
 import { NEON } from './neon.wgsl.ts';
 
 const PITCH = 32, WIDE = 120, HIGH = 68;       // the routing grid, in TV pixels and squares

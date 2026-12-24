@@ -1,7 +1,7 @@
 /** `deep ink` in which every object drips a colour of its own. An object's hue is chosen when it arrives, as
- *  far as possible from those already there, and stays (core/objects.ts). All hues turn together, slowly,
+ *  far as possible from those already there, and stays (engine/objects.ts). All hues turn together, slowly,
  *  so the colours keep shifting while no two objects ever share one. */
-import type { FluidEffect } from '../core/effect.ts';
+import type { FluidEffect } from '../engine/effect.ts';
 import { deepInk, deepInkWgsl } from './deep-ink.ts';
 
 const { recolor: _, ...params } = structuredClone(deepInk.params);

@@ -2,7 +2,7 @@
  *  ring, a shell, a knot. The spectrum pushes its surface out, kicks make it swell, notes light up points on it, and
  *  snares tear the picture into slices whose red, green and blue come apart. The figure stretches towards objects,
  *  and each of them projects a small globe of its own, tied to the figure by beams. */
-import type { SceneEffect } from '../core/effect.ts';
+import type { SceneEffect } from '../engine/effect.ts';
 import { NEON } from './neon.wgsl.ts';
 
 const ROUND = 48, ALONG = 26, LINES = 2 * ROUND * ALONG;

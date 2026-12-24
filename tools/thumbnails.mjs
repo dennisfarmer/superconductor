@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { EFFECTS } from '../src/effects/index.ts';
-import { thumbnail } from '../src/core/sets.ts';
+import { thumbnail } from '../src/engine/sets.ts';
 
 const [url = 'http://localhost:9110', only = ''] = process.argv.slice(2), work = mkdtempSync(`${tmpdir()}/thumbs-`);
 const names = EFFECTS.map(e => e.name).filter(n => !only || n === only);

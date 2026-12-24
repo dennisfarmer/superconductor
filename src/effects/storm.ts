@@ -1,7 +1,7 @@
 /** A thunderstorm at night, seen from straight above. The clouds are puffs that ride one slow wind and
  *  stay black until something lights them: kicks glow inside, snares are bolts that crawl over the tops,
  *  notes are small coloured fires. Behind them, in the gaps, are the lights of towns. */
-import type { SceneEffect } from '../core/effect.ts';
+import type { SceneEffect } from '../engine/effect.ts';
 
 const PUFFS = 250, NOTES = 48, GLOWS = 3, BOLTS = 4, SHOWERS = 3, LAMPS = 6;
 

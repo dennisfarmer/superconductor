@@ -1,0 +1,57 @@
+{
+  "sliders": {
+    "width": 6
+  },
+  "connections": [
+    {
+      "when": "energy",
+      "from": 0.5,
+      "to": 0.9,
+      "moves": "width",
+      "by": 12,
+      "rise": 4,
+      "fall": 4
+    },
+    {
+      "when": "build",
+      "from": 0,
+      "to": 0.6,
+      "moves": "detail",
+      "by": 0.6,
+      "rise": 4,
+      "fall": 8
+    },
+    {
+      "when": "brightness",
+      "from": 0.3,
+      "to": 0.8,
+      "moves": "shimmer",
+      "by": 0.6,
+      "rise": 0.2,
+      "fall": 1.5
+    },
+    {
+      "when": "kick",
+      "moves": "shake",
+      "by": 1500,
+      "rise": 0,
+      "fall": 0.3,
+      "onlyWhen": {
+        "level": "energy",
+        "is": "above",
+        "than": 0.6
+      }
+    },
+    {
+      "when": "bar",
+      "moves": "split",
+      "by": 1,
+      "onlyWhen": {
+        "level": "build",
+        "is": "above",
+        "than": 0.3
+      }
+    }
+  ],
+  "off": []
+}

@@ -2,7 +2,7 @@
  *  swim through the same drifting light as `momentum` and stir it as they pass. Glossy backs,
  *  glass bubbles and lily pads are the Frutiger Aero part; the black water is for the display
  *  case's glass (README, Visual reference: depth). */
-import type { SceneEffect } from '../core/effect.ts';
+import type { SceneEffect } from '../engine/effect.ts';
 
 const KOI = 20, SMALL = 130;
 

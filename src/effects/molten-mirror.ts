@@ -7,7 +7,7 @@
  *
  *  dye.b is light from notes: amber above 0, sky blue below. The top few rows of the dye are not picture: they
  *  hold the numbers that must be remembered between frames (`slot`). */
-import type { FluidEffect } from '../core/effect.ts';
+import type { FluidEffect } from '../engine/effect.ts';
 
 /** One wave for each pair of bands. Turn: 0 runs sideways, 0.5 up. Size: TV pixels from crest to crest.
  *  Reach: how far it bends the picture in calm water. Own: how much its bands add. */

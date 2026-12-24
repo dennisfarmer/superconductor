@@ -5,7 +5,7 @@
  *  The street plan is worked out once, in TypeScript, and kept in `state`: avenues as rows of points,
  *  small streets, buildings and cars. Everything is then drawn as small shapes, so no pixel has to
  *  search for the street or the building it is on. */
-import type { SceneEffect } from '../core/effect.ts';
+import type { SceneEffect } from '../engine/effect.ts';
 
 const NOTES = 48, KICKS = 4, DISTRICTS = 40, POINTS = 96, ROADS = 15, AVENUES = 9, STREETS = 1500, BUILDINGS = 4600, CARS = 5000, BEACONS = 90;
 const AT_KICK = NOTES + 1, AT_DISTRICT = AT_KICK + KICKS, AT_ROAD = AT_DISTRICT + DISTRICTS, AT_RIVER = AT_ROAD + ROADS * POINTS,

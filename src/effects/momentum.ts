@@ -1,6 +1,6 @@
 /** Dust with momentum: it drifts in long horizontal streams, objects shove it and drag it along,
  *  and every hit in the music sends a ring out from each object. */
-import type { ParticleEffect } from '../core/effect.ts';
+import type { ParticleEffect } from '../engine/effect.ts';
 
 export const momentum: ParticleEffect = {
   kind: 'particles',

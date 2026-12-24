@@ -3,7 +3,7 @@
  *
  *  Everything is worked out per pixel in `background`: which magnet is strongest here, the few spikes
  *  of that magnet's lattice that can cover this pixel, and the light their slope reflects. */
-import type { SceneEffect } from '../core/effect.ts';
+import type { SceneEffect } from '../engine/effect.ts';
 
 const BANDS = 16;
 

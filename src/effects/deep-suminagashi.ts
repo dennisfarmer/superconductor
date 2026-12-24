@@ -7,7 +7,7 @@
  *
  *  The dye holds no colour. rg: a direction that turns once per ring; edges are worked out from it in `look`, so they
  *  stay sharp however far the water has drawn them. b: hue away from the chord's, a: light. */
-import type { FluidEffect } from '../core/effect.ts';
+import type { FluidEffect } from '../engine/effect.ts';
 import { CHORD_HUE, PURE } from './color-ink.ts';
 
 const BELOW = 2;     // planes of sheets under the top one

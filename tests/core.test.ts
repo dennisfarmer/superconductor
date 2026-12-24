@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { nextCount } from '../src/core/budget.ts';
-import { apply, IDENTITY, solve } from '../src/core/mapping.ts';
-import { Objects, readOverlay } from '../src/core/objects.ts';
-import { nextPage, PAGE_SIZE, pageOf, thumbnail, withKeys } from '../src/core/sets.ts';
-import type { Overlay } from '../src/core/objects.ts';
+import { nextCount } from '../src/engine/budget.ts';
+import { apply, IDENTITY, solve } from '../src/engine/mapping.ts';
+import { Objects, readOverlay } from '../src/engine/objects.ts';
+import { nextPage, PAGE_SIZE, pageOf, thumbnail, withKeys } from '../src/engine/sets.ts';
+import type { Overlay } from '../src/engine/objects.ts';
 
 const close = (a: number, b: number, e = 1e-6) => assert.ok(Math.abs(a - b) < e, `${a} is not ${b}`);
 const marks = [{ x: .15, y: .15 }, { x: .85, y: .15 }, { x: .85, y: .85 }, { x: .15, y: .85 }];

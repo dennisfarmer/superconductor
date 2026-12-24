@@ -1,7 +1,7 @@
 /** Glowing ink in black water. Each part of the music drips its own ink: kicks burst into rings,
  *  snares shoot out jets that curl into mushrooms, hats pop small drops, and every sounding note
  *  draws a thin stream in the colour of its pitch. Bass turns the whole pool. */
-import type { FluidEffect } from '../core/effect.ts';
+import type { FluidEffect } from '../engine/effect.ts';
 
 export const ink: FluidEffect = {
   kind: 'fluid',

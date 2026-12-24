@@ -1,7 +1,7 @@
 /** `color ink` with seven heights instead of three, like looking down a well of ink. Towards the edges
  *  every colour settles on one slowly turning hue, and a faint light of that hue lines the rim, so LEDs
- *  under the table that copy the edge (core/leds.ts) shine in one family of colours. */
-import type { FluidEffect } from '../core/effect.ts';
+ *  under the table that copy the edge (engine/leds.ts) shine in one family of colours. */
+import type { FluidEffect } from '../engine/effect.ts';
 import { colorInk, colorInkWgsl } from './color-ink.ts';
 import type { Hues } from './color-ink.ts';
 

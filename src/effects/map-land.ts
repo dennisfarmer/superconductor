@@ -3,7 +3,7 @@
  *
  *  As in `marbled silk`, the fluid's dye holds no colour. rg: whose land it is (a direction on the colour wheel, longer
  *  where it is surer), b: free for each map (`mark`), a: how far the ground is raised. Everything finer is drawn on top. */
-import type { FluidEffect, Param } from '../core/effect.ts';
+import type { FluidEffect, Param } from '../engine/effect.ts';
 import { NEON } from './neon.wgsl.ts';
 
 /** A pixel font, 3 x 5: rows from the top, three bits each. */

@@ -3,3 +3,7 @@ node_modules/
 dist/
 var/
 reference/
+# never keep a Claude token here; it belongs in ~/.config/superconductor
+claude-token*
+.env
+.env.*

@@ -2,7 +2,7 @@
  *  vine curling out of it, a kick opens a bud in the colour of the harmony, a snare shakes pollen out of
  *  the flowers, hats are fireflies. Everything has a life: plants, vines and flowers wilt, sooner when the
  *  music calms down, and new ones come up elsewhere. Shapes are drawn from each one's age (`state`). */
-import type { Layer, SceneEffect } from '../core/effect.ts';
+import type { Layer, SceneEffect } from '../engine/effect.ts';
 
 const VINES = 96, PLANTS = 12, LEAVES = 8, PETALS = 24, ROSETTE = 7, FLIES = 56;
 const COUNTER = VINES * 2 + PLANTS;

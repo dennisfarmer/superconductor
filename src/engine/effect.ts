@@ -1,6 +1,7 @@
 /** An effect is one file: what it simulates, how music and objects move it, how it looks.
  *  README, "Adding an effect". All WGSL can use `W` (world.wgsl.ts), `P` (its sliders, by name)
  *  and the helpers in forces.wgsl.ts. */
+import type { Connection } from './connections.ts';
 import type { Glyphs } from './glyphs.ts';
 
 export type Param = {
@@ -16,6 +17,13 @@ type Common = {
   name: string;
   /** Live sliders. */
   params: Record<string, Param>;
+  /** Things the effect can do at one moment, such as throwing up sand. In WGSL `P.name` is how strong the last one was
+   *  and `P.nameAge` the seconds since. `label` completes "on every kick, ...". */
+  triggers?: Record<string, { label: string; about: string }>;
+  /** Reactions that are part of the form itself, so they can only be switched off: `P.name` goes from 1 to 0. */
+  reactions?: Record<string, { from: string; about: string }>;
+  /** What the music does to the sliders and triggers, until someone changes it in FluxDesigner (connections.ts). */
+  connections?: Connection[];
   /** What an object can act as. An object's `role` in WGSL is its place in this list; the first
    *  is the default. */
   roles: string[];

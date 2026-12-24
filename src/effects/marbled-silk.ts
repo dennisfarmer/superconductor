@@ -3,7 +3,7 @@
  *
  *  As in `rhythm_x`, the dye holds no colour. rg: how far the paint here has been carried, b: light from
  *  notes (amber above 0, violet below), a: height of the cloth. */
-import type { FluidEffect } from '../core/effect.ts';
+import type { FluidEffect } from '../engine/effect.ts';
 import { MARBLE, MARKS, REACH, rhythmX } from './rhythm-x.ts';
 
 const { flutter: _, silk: __, kick: ___, snare: ____, ...shared } = structuredClone(rhythmX.params);

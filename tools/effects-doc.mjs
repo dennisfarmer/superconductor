@@ -2,7 +2,8 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { PAGES } from '../src/effects/index.ts';
 import { SOURCES, videoOf } from '../src/effects/sources.ts';
-import { thumbnail } from '../src/core/sets.ts';
+import { thumbnail } from '../src/engine/sets.ts';
+import { sentence } from '../src/engine/connections.ts';
 
 const file = {};      // name -> file and its opening comment
 for (const line of readFileSync('src/effects/index.ts', 'utf8').matchAll(/import \{ (\w+) \} from '\.\/(.+)\.ts'/g)) {
@@ -19,6 +20,8 @@ for (const page of PAGES) {
   for (const e of page.effects) {
     out += `\n### ${e.name}\n\n![${e.name}](../public${thumbnail(e.name)})\n\n${file[e.name].intro}\n\n${after(e.name)}\`${file[e.name].path}\`, kind \`${e.kind}\`. Circles act as: ${e.roles.join(', ')}.\n\n| Slider | Driven by | What it changes | Default |\n|---|---|---|---|\n`;
     for (const [name, p] of Object.entries(e.params)) out += `| \`${name}\` | ${p.from} | ${p.about} | ${p.value} |\n`;
+    if (e.triggers) out += `\nAt a moment:\n\n${Object.entries(e.triggers).map(([name, t]) => `- \`${name}\`, ${t.label}: ${t.about}`).join('\n')}\n`;
+    if (e.connections) out += `\nWhat the music does, until it is changed in FluxDesigner (key w):\n\n${[...e.connections.map(c => sentence(e, c)), ...Object.values(e.reactions ?? {}).map(r => `Built in: ${r.about}`)].map(s => `- ${s}`).join('\n')}\n`;
   }
 }
 writeFileSync('docs/effects.md', out);

@@ -1,27 +1,29 @@
 /** Address options: ?effect=name, ?tracking=ws://host:port/path, ?demo (moving stand-in objects), ?clean (no text),
  *  ?own (every object its own effect). */
-import { LIMIT_MS, nextCount, TARGET_MS } from './core/budget.ts';
-import { Engine } from './core/engine.ts';
-import { IDENTITY, solve } from './core/mapping.ts';
-import type { Mapping, Point } from './core/mapping.ts';
-import { Objects, Tracking } from './core/objects.ts';
-import type { Sighting } from './core/objects.ts';
-import { HDR_PARAMS, screenHasHdr } from './core/hdr.ts';
-import { LedPreview } from './core/led-preview.ts';
-import { LED_COUNT } from './core/leds.ts';
-import { closeMenu, openMenu } from './core/menu.ts';
-import type { Item } from './core/menu.ts';
-import type { Effect, Param } from './core/effect.ts';
-import { Overview } from './core/overview.ts';
-import { nextPage, pageOf, withKeys } from './core/sets.ts';
-import { TestPoints } from './core/points.ts';
-import { MAX_OWN, Stage, STAGE_PARAMS } from './core/stage.ts';
+import { LIMIT_MS, nextCount, TARGET_MS } from './engine/budget.ts';
+import { GraphicsEngine } from './engine/graphics-engine.ts';
+import { IDENTITY, solve } from './engine/mapping.ts';
+import type { Mapping, Point } from './engine/mapping.ts';
+import { Objects, Tracking } from './engine/objects.ts';
+import type { Sighting } from './engine/objects.ts';
+import { HDR_PARAMS, screenHasHdr } from './engine/hdr.ts';
+import { LedPreview } from './engine/led-preview.ts';
+import { LED_COUNT } from './engine/leds.ts';
+import { closeMenu, openMenu } from './engine/menu.ts';
+import type { Item } from './engine/menu.ts';
+import type { Effect, Param } from './engine/effect.ts';
+import { Overview } from './engine/overview.ts';
+import { nextPage, pageOf, withKeys } from './engine/sets.ts';
+import { TestPoints } from './engine/points.ts';
+import { wiringOf } from './engine/connections.ts';
+import { MAX_OWN, Stage, STAGE_PARAMS } from './engine/stage.ts';
 import { AudioFile } from './music/audio-file.ts';
 import { MusicPanel } from './music/panel.ts';
 import { PlayerBar } from './music/player-bar.ts';
 import { FakeMusic } from './music/signals.ts';
 import type { MusicSource } from './music/signals.ts';
 import { SuperConductor } from './music/superconductor.ts';
+import { FluxDesigner } from './fluxdesigner/fluxdesigner.ts';
 import { EFFECTS, PAGES } from './effects/index.ts';
 import { SOURCES, videoOf } from './effects/sources.ts';
 
@@ -93,6 +95,7 @@ else if (options.get('music') !== 'beat') playSong();
 
 // ---- sliders
 /** Every slider as the effects define it, noted before anything moves. */
+EFFECTS.forEach(wiringOf);
 const DEFAULTS = new Map([...EFFECTS.map(e => e.params), STAGE_PARAMS, HDR_PARAMS].flatMap(p => Object.values<Param>(p)).map(p => [p, p.value]));
 let sections = '';
 let hdr = options.has('hdr') || stored('hdr') !== null;
@@ -228,9 +231,16 @@ function use(name: string) {
   url.searchParams.delete('effect');
   history.replaceState(null, '', url);
   stage.show(effect);
+  fluxDesigner.use(effect);
   setOwn();
   drawSliders();
 }
+// ---- FluxDesigner: what the music does to the effect, and its looks
+const fluxDesigner = new FluxDesigner(el('fluxdesigner'), el('table'), effect, () => fluxDesigner.show(false));
+if (options.has('look')) void fluxDesigner.wearNamed(options.get('look')!);
+if (options.has('fluxdesigner')) fluxDesigner.show(true);
+function toggleFluxDesigner() { closeMenu(); hideNotice(); overview.toggle(effect, false); if (leds) showLeds(false); fluxDesigner.show(!fluxDesigner.isOpen); if (!panel.hidden) drawSliders(); }
+
 const setDemo = (on: boolean) => { demo = on; if (!on) objects.update('demo', [], 1); };
 const fullScreen = () => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
 
@@ -251,6 +261,7 @@ const backgroundMenu = (): Item[] => [
   { heading: 'show' },
   { label: 'debug text', keys: 'T', checked: shown.text, run: () => show('text', !shown.text) },
   { label: 'circles', keys: 'R', checked: shown.circles, run: () => show('circles', !shown.circles) },
+  { label: 'FluxDesigner: what the music does, and looks', keys: 'W', checked: fluxDesigner.isOpen, run: toggleFluxDesigner },
   { label: 'sliders', keys: 'P', checked: !panel.hidden && !onlyChanges, run: () => toggleSliders(false) },
   { label: 'transition sliders', keys: 'E', checked: !panel.hidden && onlyChanges, run: () => toggleSliders(true) },
   { label: 'LED preview', keys: 'L', checked: leds, run: () => showLeds(!leds) },
@@ -297,6 +308,7 @@ addEventListener('keydown', e => {
   else if (key === 'b') playMadeUp();
   else if (key === ' ' && !captured) { e.preventDefault(); music.pause(); }
   else if ((key === 'ArrowLeft' || key === 'ArrowRight') && music instanceof AudioFile) { e.preventDefault(); music.seek(music.position + (key === 'ArrowLeft' ? -5 : 5)); }
+  else if (key === 'w') toggleFluxDesigner();
   else if (key === 'p') toggleSliders(false);
   else if (key === 'e') toggleSliders(true);
   else if (key === 't') show('text', !shown.text);
@@ -319,12 +331,12 @@ function demoObjects(t: number): Sighting[] {
   ];
 }
 
-let current: Engine | null = null, rehearsed: Promise<void> | null = null;
+let current: GraphicsEngine | null = null, rehearsed: Promise<void> | null = null;
 /** For comparing pictures in tests: `debug.freeze()` holds one moment still. */
 let frozen = 0;
 if (import.meta.env.DEV) Object.assign(window, { debug: { freeze: () => { frozen = frozen ? 0 : performance.now(); }, engine: () => current, rehearsed: () => rehearsed, stage, params: STAGE_PARAMS, use, effects: EFFECTS } });
 async function start() {
-  const engine = await Engine.create(canvas, stage);
+  const engine = await GraphicsEngine.create(canvas, stage);
   current = engine;
   if (hdr) hdr = engine.setHdr(true);
   rehearsed = engine.rehearse(EFFECTS);
@@ -342,7 +354,7 @@ async function start() {
     const dt = Math.min(0.1, (now - last) / 1000), t = now / 1000;
     last = now;
     if (dt > 0) fps += (1 / dt - fps) * 0.05;
-    const w = Math.round(innerWidth * devicePixelRatio), h = Math.round(innerHeight * devicePixelRatio);
+    const w = Math.round(innerWidth * devicePixelRatio), h = Math.round(fluxDesigner.isOpen ? w * 9 / 16 : innerHeight * devicePixelRatio);
     if (size !== `${w}x${h}`) { size = `${w}x${h}`; canvas.width = w; canvas.height = h; engine.resize(w, h); }
     if (demo) objects.update('demo', demoObjects(t), dt);
     points.send(objects, dt);
@@ -368,6 +380,7 @@ right-click   menu (or m)         f  full screen
  elsewhere                        backspace  remove all circles
 o  every object its own effect${ownOn ? ' (on)' : ''}
 e  sliders for transitions between effects
+w  FluxDesigner: what the music does, and looks
 a  next test song    s  SuperConductor, live    b  made-up beat    space  pause    ←→  5 s
 l  preview of the LED lights round the table (${LED_COUNT})
 h  HDR${hdr ? screenHasHdr() ? ' (on)' : ' (on, but this screen only shows SDR)' : ''}
@@ -375,7 +388,9 @@ ${pageName()}:  ${KEYED[page].effects.map((e, i) => `${i + 1} ${nameOf(e)}`).joi
     }
     engine.ledsOn = leds;
     if (leds) ledPreview.draw(engine.leds.colors);
-    engine.render(t, dt, music.read(dt), objects.visible());
+    const signals = music.read(dt);
+    engine.render(t, dt, signals, objects.visible());
+    fluxDesigner.update(signals, dt, music, engine.gpuMs, engine.quality);
   };
   requestAnimationFrame(frame);
 }

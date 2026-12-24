@@ -5,7 +5,7 @@
  *  The dye holds no colour, as carried colour blurs. rg: how far the paint here has been carried (add it
  *  to a place to get where that paint started), b: light from notes (amber above 0, violet below),
  *  a: height of the silk. `look` works out the pattern where the paint started, so its lines stay sharp. */
-import type { FluidEffect } from '../core/effect.ts';
+import type { FluidEffect } from '../engine/effect.ts';
 
 /** The marbling, how objects reach into it, and its bands and lines. `marbled-silk` uses them too. */
 export const MARBLE = /* wgsl */ `fn dir(a: f32) -> vec2f { return vec2f(cos(a), sin(a)); }

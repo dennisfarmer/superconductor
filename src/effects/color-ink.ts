@@ -4,7 +4,7 @@
  *
  *  The dye doesn't hold colour, because mixed colours turn grey. It holds hue as a direction: red and
  *  green are its x and y, blue and alpha the amount of ink. `look` turns that into clean colour. */
-import type { FluidEffect } from '../core/effect.ts';
+import type { FluidEffect } from '../engine/effect.ts';
 
 /** Where the hues come from. `chord`: one for all, chosen by the music. `object`: each object its own. */
 export type Hues = 'chord' | 'object';

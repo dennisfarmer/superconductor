@@ -1,5 +1,6 @@
 {
-  "name": "superconductor-graphics",
+  "name": "superconductor-graphics-engine",
+  "description": "SuperConductor's real-time graphics engine for live, AI-generated music, on WebGPU",
   "private": true,
   "type": "module",
   "scripts": {
@@ -10,6 +11,12 @@
     "fake-tracking": "node tools/fake_tracking.mjs"
   },
   "devDependencies": {
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/search": "^6.7.3",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.4",
+    "@replit/codemirror-vim": "^6.4.0",
     "@types/node": "^26.6.12",
     "@webgpu/types": "^0.1.74",
     "typescript": "^7.1.2",
