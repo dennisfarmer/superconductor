@@ -31,11 +31,11 @@
       <a href="https://dennisfarmer.dev/" target="_blank" rel="noopener">Dennis Farmer</a>,
       <a href="https://lzclink.com/" target="_blank" rel="noopener">Zuchen Li</a>,
       <a href="https://www.linkedin.com/in/d-wenjue-zhang/" target="_blank" rel="noopener">Wenjue Zhang</a>,
-      Helga Tong,
+      Yuwen (Helga) Tong,
       <a href="https://www.linkedin.com/in/lexi-wu-a10398345/" target="_blank" rel="noopener">Lexi Wu</a>,
       <a href="https://meghanandgejjela.vercel.app/" target="_blank" rel="noopener">Meghanand Gejjela</a>,
       <a href="https://www.linkedin.com/in/giancarlo-medrano/" target="_blank" rel="noopener">Giancarlo Medrano</a>,
-      <a href="https://www.linkedin.com/in/zhenqi-wang-172986256/" target="_blank" rel="noopener">Jenny Wang</a>,
+      <a href="https://www.linkedin.com/in/zhenqi-wang-172986256/" target="_blank" rel="noopener">Zhenqi (Jenny) Wang</a>,
       and <a href="https://hermandong.com/" target="_blank" rel="noopener">Hao-Wen Dong</a>
     </p>
     <p class="caption hero-meta">University of Michigan</p>
@@ -48,14 +48,13 @@
       <a href="https://dennisfarmer.dev/" target="_blank" rel="noopener">Dennis Farmer</a>,
       <a href="https://lzclink.com/" target="_blank" rel="noopener">Zuchen Li</a>,
       <a href="https://www.linkedin.com/in/d-wenjue-zhang/" target="_blank" rel="noopener">Wenjue Zhang</a>,
-      Helga Tong,
+      Yuwen (Helga) Tong,
       <a href="https://www.linkedin.com/in/lexi-wu-a10398345/" target="_blank" rel="noopener">Lexi Wu</a>,
       <a href="https://meghanandgejjela.vercel.app/" target="_blank" rel="noopener">Meghanand Gejjela</a>,
       <a href="https://www.linkedin.com/in/giancarlo-medrano/" target="_blank" rel="noopener">Giancarlo Medrano</a>,
-      <a href="https://www.linkedin.com/in/zhenqi-wang-172986256/" target="_blank" rel="noopener">Jenny Wang</a>,
-      Ping-Yi Chen,
-      Chiung-Yi Tseng,
-      Hao Luo,
+      <a href="https://www.linkedin.com/in/zhenqi-wang-172986256/" target="_blank" rel="noopener">Zhenqi (Jenny) Wang</a>,
+      <a href="https://eri24816.tw/" target="_blank" rel="noopener">Ping-Yi Chen</a>,
+      <a href="https://harry-luo.com/" target="_blank" rel="noopener">Hao Luo</a>,
       Rhythm,
       Tai Jiang,
       and <a href="https://hermandong.com/" target="_blank" rel="noopener">Hao-Wen Dong</a>
@@ -189,7 +188,7 @@
       and two MPU-6050 inertial measurement units (IMUs) along the shaft, 15 cm apart, each reporting
       three-axis acceleration and angular rate. The microcontroller runs no model. About 50 times a
       second it sends the twelve raw values over Bluetooth Low Energy to a bridge process on a laptop,
-      which recognises gestures and forwards the stream to a browser page (see Fig. 3).</p>
+      which recognises gestures and forwards the stream to a browser page.</p>
     <figure class="wide baton-figure">
       <img src="assets/figures/fig2-baton-design.webp" width="1510" height="1056" loading="lazy"
         alt="Design of the baton: the outside (left) and a section view (right) with the two inertial sensors (MPU-6050) and the ESP32 board inside the 3D-printed body.">
@@ -203,7 +202,7 @@
     <p>We recorded 842 clips of the seven gestures from four performers, all members of the project team
       (421, 141, 140 and 140 clips; about 120 per gesture). Five-fold cross-validation splits all clips
       at random, so a performer appears in both the training and the test data. Leave-one-performer-out
-      (LOPO) tests on a performer the model has not seen. As shown in Table 2, with performers mixed, every model exceeds 96%.
+      (LOPO) tests on a performer the model has not seen. With performers mixed, every model exceeds 96%.
       With the test performer held out, every model loses between 27 and 36 points, and for one performer
       each the SVM and the random forest fall below 36%.</p>
     <figure class="wide eval-figures">
@@ -222,7 +221,7 @@
       <code>/stream/input</code>, and the player receives audio from <code>/stream/playback</code>. Any
       number of clients can connect to the input channel. The server keeps the MRT2 state in memory and
       generates one block at a time.</p>
-    <p>The player paces generation with credits (Eq. (1)). When the player connects, the server generates
+    <p>The player paces generation with credits. When the player connects, the server generates
       <var>N</var> blocks. After that, it generates one block for each <code>ReceivedChunk</code> message
       the player sends when a block has played. From control message to first sample at the sound card,
       the measured delay is 556 ms on average (451–659 ms; Fig. 5): 101 ms on average waiting for the next block,
@@ -243,13 +242,12 @@
         measured with mrt2_small.</figcaption>
     </figure>
     <h3>Modulating the tempo</h3>
-    <p>To make the generated music follow the conductor’s tempo, we time-stretch the generated waveform.</p>
-    <p>For each audio block, we compute a target playback speed as the conducted tempo divided by the
+    <p>To make the generated music follow the conductor’s tempo, we time-stretch the generated waveform. For each audio block, we compute a target playback speed as the conducted tempo divided by the
       estimated tempo, and move the current speed gradually toward this target to avoid abrupt tempo
       changes. The block is then time-stretched to this speed using a WSOLA implementation, to maintain
       pitch correctness and minimize perceptual discontinuities in the audio.</p>
     <h3>Musical Style Control</h3>
-    <p><strong>Object recognition and tracking.</strong> The browser detects and tracks the plushes with YOLOE and BoT-SORT
+    <p>The browser detects and tracks the plushes with YOLOE and BoT-SORT
       on WebGPU. The client identifies each plush by comparing a DINOv2 embedding of its crop with up to 12 stored reference
       frames of each known plush, so a plush that is occluded or leaves the view is re-identified when
       it reappears. A plush’s weight increases as it approaches a reference point on the table, and four
@@ -270,8 +268,8 @@
 
   <footer class="wide">
     <h2>Reference</h2>
-    <p class="reference">Dennis Farmer, Zuchen Li, Wenjue Zhang, Helga Tong, Lexi Wu, Meghanand Gejjela,
-      Giancarlo Medrano, Jenny Wang, and Hao-Wen Dong. 2027. SuperConductor: Exploring Playful, Interactive,
+    <p class="reference">Dennis Farmer, Zuchen Li, Wenjue Zhang, Yuwen (Helga) Tong, Lexi Wu, Meghanand Gejjela,
+      Giancarlo Medrano, Zhenqi (Jenny) Wang, and Hao-Wen Dong. 2027. SuperConductor: Exploring Playful, Interactive,
       and Collaborative Human-AI Music Co-creativity. In <cite>AAAI Workshop on Creative AI for Live
       Interactive Performances (CLIP)</cite>.</p>
   </footer>
