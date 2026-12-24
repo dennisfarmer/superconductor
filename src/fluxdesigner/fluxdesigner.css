@@ -3,12 +3,12 @@
 #fluxdesigner > * { position: absolute; box-sizing: border-box; background: #14161a; pointer-events: auto; }
 body.fluxdesigner { background: #0b0c0e; }
 body.fluxdesigner :is(#hud, #panel, #player, #floor) { display: none; }
-body.fluxdesigner #music { right: calc(372px + 12px); bottom: calc(min(330px, 38vh) + 70px); }
+body.fluxdesigner #music { right: calc(400px + 12px); bottom: calc(min(330px, 38vh) + 70px); }
 #fluxdesigner > header { left: 0; right: 0; top: 0; height: var(--top); display: flex; align-items: center; gap: 10px; padding: 0 14px; border-bottom: 1px solid #262a31; }
-#fluxdesigner > .music { left: 0; top: var(--top); bottom: var(--bottom); width: var(--left); padding: 0 12px 12px; overflow-y: auto; border-right: 1px solid #262a31; }
-#fluxdesigner > .controls { right: 0; top: var(--top); bottom: var(--bottom); width: var(--right); padding: 0 14px 14px; overflow-y: auto; border-left: 1px solid #262a31; }
+#fluxdesigner > .music { left: 0; top: var(--top); height: calc((100% - var(--top) - var(--bottom)) * .46); width: var(--left); padding: 0 12px 12px; overflow-y: auto; border-right: 1px solid #262a31; }
+#fluxdesigner > .controls { left: 0; top: calc(var(--top) + (100% - var(--top) - var(--bottom)) * .46); bottom: var(--bottom); width: var(--left); padding: 0 12px 12px; overflow-y: auto; border-right: 1px solid #262a31; border-top: 1px solid #262a31; }
 #fluxdesigner > .timeline { left: var(--left); right: var(--right); bottom: var(--bottom); height: var(--song); display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: none; }
-#fluxdesigner > .links { left: 0; right: 0; bottom: 0; height: var(--bottom); padding: 0 14px 14px; overflow-y: auto; border-top: 1px solid #262a31; }
+#fluxdesigner > .links { left: 0; right: var(--right); bottom: 0; height: var(--bottom); padding: 0 14px 14px; overflow-y: auto; border-top: 1px solid #262a31; }
 
 #fluxdesigner .brand { padding-right: 14px; border-right: 1px solid #333943; color: #ffb648; font-size: 15px; font-weight: 600; }
 #fluxdesigner header strong { color: #fff; font-size: 15px; font-weight: 600; margin-right: 4px; }
@@ -63,9 +63,8 @@ body.fluxdesigner #music { right: calc(372px + 12px); bottom: calc(min(330px, 38
 #fluxdesigner .link.new { animation: fluxdesigner-new 1.6s; }
 @keyframes fluxdesigner-new { from { background: #4a3a1c; } }
 
-#fluxdesigner.asking > .links { right: var(--right); }
-#fluxdesigner > .chat { right: 0; bottom: 0; width: var(--right); height: var(--bottom); display: flex; flex-direction: column; padding: 0 14px 12px; border-top: 1px solid #262a31; border-left: 1px solid #262a31; }
-#fluxdesigner .chat .head h2 { flex: 1; }
+#fluxdesigner > .chat { right: 0; top: var(--top); bottom: 0; width: var(--right); display: flex; flex-direction: column; padding: 4px 16px 14px; border-left: 1px solid #262a31; font-size: 14px; }
+#fluxdesigner .chat .head h2 { flex: 1; color: #ffb648; font-size: 16px; }
 #fluxdesigner .usage { display: block; padding: 5px; background: none; color: #aeb6c2; }
 #fluxdesigner .usage i { display: block; width: 16px; height: 16px; border-radius: 50%; background: conic-gradient(currentColor calc(360deg * var(--used)), #3a404b 0); mask: radial-gradient(circle, #0000 5px, #000 5.5px); }
 #fluxdesigner .usage[data-level=raised], #fluxdesigner .usage-card [data-level=raised] { color: #ffb648; }
@@ -81,12 +80,12 @@ body.fluxdesigner #music { right: calc(372px + 12px); bottom: calc(min(330px, 38
 #fluxdesigner .chat .mine { width: fit-content; max-width: 88%; margin-left: auto; padding: 5px 10px; border-radius: 8px; background: #272b33; color: #eef1f5; white-space: pre-wrap; }
 #fluxdesigner .chat .note { color: #98a1ae; }
 #fluxdesigner .chat .warn { color: #ff8f7d; }
-#fluxdesigner .chat.busy .log::after { content: 'Claude is working on it'; color: #98a1ae; animation: fluxdesigner-wait 1.6s ease-in-out infinite alternate; }
+#fluxdesigner .chat.busy .log::after { content: 'Fluxbot is working on it'; color: #98a1ae; animation: fluxdesigner-wait 1.6s ease-in-out infinite alternate; }
 @keyframes fluxdesigner-wait { to { opacity: .4; } }
 #fluxdesigner .chat .ask { display: flex; gap: 8px; align-items: stretch; }
 #fluxdesigner .vim { position: relative; flex: 1; min-width: 0; border: 1px solid #333943; border-radius: 5px; background: #1d2026; }
 #fluxdesigner .vim:focus-within { outline: 2px solid #6aa0ff; outline-offset: 1px; }
-#fluxdesigner .vim .cm-editor { min-height: 46px; max-height: 120px; padding-bottom: 14px; outline: 0; color: #eef1f5; }
+#fluxdesigner .vim .cm-editor { min-height: 74px; max-height: 220px; padding-bottom: 14px; outline: 0; color: #eef1f5; }
 #fluxdesigner .vim .cm-scroller { overflow-y: auto; font: inherit; }
 #fluxdesigner .vim .cm-content { padding: 6px 2px 2px; }
 #fluxdesigner .vim .cm-placeholder { color: #98a1ae; }

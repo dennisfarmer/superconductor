@@ -1,5 +1,5 @@
-/** Where a look is made: the music on the left, what the effect can do on the right, and below the sentences that
- *  connect them (engine/connections.ts). Looks are saved as files in looks/. Opens with w. */
+/** Where a look is made. On the right you design with Fluxbot (Claude), in words. On the left are the music and what the effect can do, and
+ *  below the sentences that connect them (engine/connections.ts), which Fluxbot and you both change. Looks are saved as files in looks/. Opens with w. */
 import './fluxdesigner.css';
 import { connect, LEVELS, MOMENTS, readLook, sentence, sourceOf, wiringOf } from '../engine/connections.ts';
 import type { Connection, Look, Wiring } from '../engine/connections.ts';
@@ -12,7 +12,7 @@ import { choose, h, niceStep, number, setText, short, words } from './dom.ts';
 import { History } from './graphs.ts';
 import { Timeline } from './timeline.ts';
 
-const LEFT = 268, RIGHT = 372, TOP = 46, SONG = 58;
+const LEFT = 300, RIGHT = 400, TOP = 46, SONG = 58;
 const NOTE_NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
 const bottomOf = (height: number) => Math.round(Math.min(330, height * 0.38));
 
@@ -39,10 +39,8 @@ export class FluxDesigner {
   private pageTitle = document.title;
   private chat = new ChatBox({
     effect: () => this.effect, look: () => this.wiring.look(), heard: () => this.history.range(),
-    close: () => { this.showChat(false); (document.activeElement as HTMLElement | null)?.blur(); },
     wear: look => { this.check(); this.wiring.wear(look); this.check(); this.draw(); },      // one step for undo
   });
-  private asking = h('button', { textContent: 'Ask Claude' });
   private parts: Part[] = [];              // everything that moves with the music
   private lit: { e: HTMLElement; when?: string; moves?: string }[] = [];
   private music = h('section', { className: 'music' });
@@ -63,14 +61,12 @@ export class FluxDesigner {
     this.root = root; this.table = table; this.effect = effect; this.wiring = wiringOf(effect);
     const close = h('button', { textContent: 'Close', title: 'w' });
     close.onclick = () => { close.blur(); close_(); };
-    this.bar.append(h('span', { className: 'brand', textContent: 'FluxDesigner' }), this.title, this.pick, this.naming, this.save, this.undo, this.state, this.cost, this.asking, close);
-    this.asking.onclick = () => { this.showChat(!!this.chat.root.hidden); if (!this.chat.root.hidden) this.chat.focus(); };
+    this.bar.append(h('span', { className: 'brand', textContent: 'FluxDesigner' }), this.title, this.pick, this.naming, this.save, this.undo, this.state, this.cost, close);
     this.save.onclick = () => void this.store();
     this.undo.onclick = () => { this.undo.blur(); this.back(); };
     this.naming.oninput = () => this.showState();
     this.naming.onkeydown = e => { if (e.key === 'Enter') void this.store(); };
     root.append(this.bar, this.music, this.timeline.root, this.controls, this.links, this.chat.root);
-    this.showChat(localStorage.getItem('fluxdesigner chat') !== null);
     // typing here must not reach the page's shortcuts
     root.addEventListener('keydown', e => { if ((e.target as HTMLElement).closest('.vim')) e.stopPropagation(); else if (e.key !== 'Escape' && (e.target as HTMLElement).matches('input, select, button') && !e.metaKey && !e.ctrlKey) e.stopPropagation(); });
     // a slider keeps the keyboard after it is let go, which would swallow the shortcuts
@@ -100,11 +96,6 @@ export class FluxDesigner {
     document.title = on ? 'FluxDesigner' : this.pageTitle;
     if (!on) { this.check(); this.wiring.solo.clear(); }
     this.layout(); this.draw();
-  }
-
-  private showChat(on: boolean) {
-    this.chat.root.hidden = !on; this.root.classList.toggle('asking', on); this.asking.classList.toggle('on', on); this.asking.ariaPressed = String(on);
-    if (on) localStorage.setItem('fluxdesigner chat', '1'); else localStorage.removeItem('fluxdesigner chat');
   }
 
   /** Puts on a look by name, once the files are read. */

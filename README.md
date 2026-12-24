@@ -70,8 +70,8 @@ The branch is checked out as `superconductor_graphics/`, next to
 
 ![FluxDesigner](docs/images/fluxdesigner_overview.jpg)
 
-Run `make flux`, or press **w** in the page, to change what the music does to an effect, in sentences instead of code or by asking Claude, and save that as a look. **[docs/fluxdesigner.md](docs/fluxdesigner.md)**
-explains it with pictures, and how to set up its "Ask Claude" box with a token of your own.
+Run `make flux`, or press **w** in the page, to change what the music does to an effect, by telling Fluxbot (Claude) what you want to see or by hand, and save that as a look. **[docs/fluxdesigner.md](docs/fluxdesigner.md)**
+explains it with pictures, and how to set up Fluxbot with a token of your own.
 
 - Only **singing sand** has all its reactions in FluxDesigner so far.
 - The Claude token lives in `~/.config/superconductor/claude-token`, outside the repository on purpose: never copy it in.

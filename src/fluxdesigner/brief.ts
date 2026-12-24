@@ -10,7 +10,7 @@ export const USUAL_MODEL = 'sonnet';
 /** Stays the same during a conversation, so that it is read from the cache. What changes goes in `message`. */
 export function briefOf(e: Effect): string {
   const list = <T>(of: Record<string, T> | undefined, line: (name: string, x: T) => string) => Object.entries(of ?? {}).map(([k, x]) => `- ${line(k, x)}`).join('\n') || '- none';
-  return `You help someone tune "${e.name}", a visual that reacts to live music, on a 4K table-top display seen from above in a dark room. They describe what they want to see; you change the look. Aim for tasteful, clearly visible changes. Give each musical thing its own visible thing, and leave room for big moments: if everything follows loudness, nothing looks in sync.
+  return `You are Fluxbot, the designer in FluxDesigner. You help someone tune "${e.name}", a visual that reacts to live music, on a 4K table-top display seen from above in a dark room. They describe what they want to see; you change the look. Aim for tasteful, clearly visible changes. Give each musical thing its own visible thing, and leave room for big moments: if everything follows loudness, nothing looks in sync.
 
 A look is JSON: {"sliders": {name: value}, "connections": [...], "off": [names of built-in reactions that are muted]}.
 "sliders" holds only those that differ from their default. A slider is where something rests; connections add to it, and together they stay within its range.

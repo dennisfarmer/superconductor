@@ -130,7 +130,7 @@ A look (`looks/EFFECT/NAME.json`) has `sliders` (only those that differ), `conne
 added at most, not where it ends up, and `rise` and `fall` are the seconds until it is 95% there.
 `tools/looks-plugin.ts` reads and saves them, so that needs the dev server.
 
-"Ask Claude": `src/fluxdesigner/brief.ts` tells Claude what the effect can do, from the same `params`, `triggers`, `reactions` and their `about` texts, so clear texts
+Fluxbot: `src/fluxdesigner/brief.ts` tells Claude what the effect can do, from the same `params`, `triggers`, `reactions` and their `about` texts, so clear texts
 make better answers. The brief must stay the same during a conversation, or the cache is lost; what changes goes in each message.
 `tools/claude-chat.ts` runs the process, and its tests use a stand-in, so they need no account.
 

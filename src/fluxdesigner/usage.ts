@@ -1,4 +1,4 @@
-/** The circle that fills up with the 5-hour limit of the account behind "Ask Claude". A click shows that and the weekly
+/** The circle that fills up with the 5-hour limit of the account behind Fluxbot. A click shows that and the weekly
  *  limit. The numbers come with every answer, so between answers they are as old as the last one. */
 import { h, setText } from './dom.ts';
 
@@ -33,7 +33,7 @@ export class Usage {
     this.card.addEventListener('beforetoggle', e => {
       if ((e as ToggleEvent).newState !== 'open') return;
       const b = this.button.getBoundingClientRect();
-      this.card.style.right = `${innerWidth - b.right}px`; this.card.style.bottom = `${innerHeight - b.top + 8}px`;
+      this.card.style.right = `${innerWidth - b.right}px`; this.card.style.top = `${b.bottom + 8}px`;
       this.draw();
     });
     setInterval(() => this.draw(), 30_000);
