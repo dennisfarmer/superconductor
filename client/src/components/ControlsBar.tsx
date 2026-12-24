@@ -45,9 +45,9 @@ const SPECS: Spec[] = [
     model_default: 1.0,
     color: "#7bd88f",
     hint:
-      "cfg_scales.notes: classifier-free guidance toward the NOTES input (the chords Atlas sends). Higher: the pitches and onsets are followed more strictly." +
+      "cfg_scales.notes: classifier-free guidance toward the NOTES input (the chords Composer sends). Higher: the pitches and onsets are followed more strictly." +
       CFG_HINT +
-      " Steps of 0.2. MRT2's default 1.0; Atlas starts at 3.0 so the chords are followed.",
+      " Steps of 0.2. MRT2's default 1.0; Composer starts at 3.0 so the chords are followed.",
   },
   {
     key: "cfg_scales.drums",
@@ -161,7 +161,7 @@ export function ControlKnob({ spec: sp, settings, onSend, size = 26, held = fals
   const engine_v = value_of(settings, sp.key);
   const v = drag != null ? drag : engine_v;
   const shown = v == null ? sp.model_default : v;
-  const held_note = held ? " Released: Atlas is not sending this to the client." : "";
+  const held_note = held ? " Released: Composer is not sending this to the client." : "";
   return (
     <div className={"ctl" + (off ? " off" : "")} title={sp.hint + held_note}>
       <span className="ctl-name">{sp.key}</span>
@@ -218,12 +218,12 @@ export interface ControlsBarProps {
 }
 
 const HARMONY_TITLE =
-  "Harmony control. On: Atlas sends the NOTES lane (the chords on this page) and cfg_scales.notes to the SuperConductor client. Off: Atlas resets both to the model default — the NOTES lane cleared, cfg_scales.notes back to MRT2's default — and then stops sending them, so another program can take harmony, or it stays at that default.";
+  "Harmony control. On: Composer sends the NOTES lane (the chords on this page) and cfg_scales.notes to the SuperConductor client. Off: Composer resets both to the model default — the NOTES lane cleared, cfg_scales.notes back to MRT2's default — and then stops sending them, so another program can take harmony, or it stays at that default.";
 
 const DRUMS_TITLE =
-  "Drum control. On: the Drums page sends the DRUMS lane, cfg_scales.drums and the style prompt \"drums\" to the SuperConductor client. Off: Atlas resets those to the defaults — the DRUMS lane cleared, cfg_scales.drums back to MRT2's default, the drums prompt removed — and then stops sending them.";
+  "Drum control. On: the Drums page sends the DRUMS lane, cfg_scales.drums and the style prompt \"drums\" to the SuperConductor client. Off: Composer resets those to the defaults — the DRUMS lane cleared, cfg_scales.drums back to MRT2's default, the drums prompt removed — and then stops sending them.";
 
-/** One page's send toggle. Checked: Atlas controls that part of the client. */
+/** One page's send toggle. Checked: Composer controls that part of the client. */
 function SendToggle({
   name,
   on,
@@ -245,7 +245,7 @@ function SendToggle({
   );
 }
 
-/** Which of Atlas's pages are allowed to send to the SuperConductor client. */
+/** Which of Composer's pages are allowed to send to the SuperConductor client. */
 export function ClientToggles({ output, disabled, onOutput }: { output: OutputSend; disabled: boolean; onOutput: ControlsBarProps["onOutput"] }) {
   return (
     <div className="client-send">

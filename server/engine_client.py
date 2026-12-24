@@ -14,11 +14,11 @@ import subprocess
 from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 
-ENGINE_URL: str = os.environ.get("ATLAS_ENGINE_URL", "http://127.0.0.1:9104")
-ENGINE_PRESET: str = os.environ.get("ATLAS_ENGINE_PRESET", "warm_piano")
+ENGINE_URL: str = os.environ.get("COMPOSER_ENGINE_URL", "http://127.0.0.1:9104")
+ENGINE_PRESET: str = os.environ.get("COMPOSER_ENGINE_PRESET", "warm_piano")
 # where the page reaches the engine (it sends timelines and reads /status itself); behind
 # a gateway that only forwards one port, e.g. "/engine"
-ENGINE_PUBLIC_URL: str = os.environ.get("ATLAS_ENGINE_PUBLIC_URL", ENGINE_URL)
+ENGINE_PUBLIC_URL: str = os.environ.get("COMPOSER_ENGINE_PUBLIC_URL", ENGINE_URL)
 
 
 @dataclass(eq=False)
@@ -82,6 +82,11 @@ def send_style_layers(texts: list[str], weights: list[float]) -> bool:
 
 def send_settings(settings: dict[str, Any]) -> bool:
     return _post("/settings", settings)
+
+
+def send_composer(doc: dict[str, Any]) -> bool:
+    """The prompts and cues (composer/model.py): the engine plays its cues."""
+    return _post("/composer", doc)
 
 
 def stop_engine(timeout_s: float = 15.0) -> bool:

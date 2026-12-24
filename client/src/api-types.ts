@@ -30,7 +30,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Let the walkers use the added-note chords (add9, add11, 6) or not. The progression */
+        /** Let the added-note chords (add9, add11, 6) be suggested or not. The progression is */
         post: operations["set_extended_function_set_extended_post"];
         delete?: never;
         options?: never;
@@ -157,23 +157,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/function/refresh_options": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Re-rank the options beside every kept chord against its neighbours as they are */
-        post: operations["refresh_options_function_refresh_options_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/function/explore": {
         parameters: {
             query?: never;
@@ -183,7 +166,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Send two BeamSearch walkers out at once: one forwards from the last chord of the */
+        /** The chord map: what can follow the last chord, and what can lead to the first. */
         post: operations["explore_function_explore_post"];
         delete?: never;
         options?: never;
@@ -251,7 +234,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Ask the LLM (server.narrate) to characterise the path to a node of the current search. */
+        /** Ask the LLM (server.narrate) to characterise the path to a node of the map. It only */
         post: operations["describe_function_describe_post"];
         delete?: never;
         options?: never;
@@ -302,7 +285,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Quit SuperConductor Atlas from the page: ask the audio engine to exit and wait for it, */
+        /** Close the app from the page: ask the audio engine to exit, and kill it */
         post: operations["shutdown_app_function_shutdown_app_post"];
         delete?: never;
         options?: never;
@@ -336,7 +319,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Type a chord into a column of the map. It joins the tree once for every chord in */
+        /** Type a chord into a column of the map. It joins every chord of the column before it */
         post: operations["add_option_function_add_option_post"];
         delete?: never;
         options?: never;
@@ -421,7 +404,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Remove a typed chord from the progression. A chord typed in place of another gives */
+        /** Take back a typed chord: the chord it replaced returns, or else the step goes. */
         post: operations["remove_step_function_remove_step_post"];
         delete?: never;
         options?: never;
@@ -455,7 +438,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Replace the kept chord at `index` (after the first) with a typed one, voice-led from */
+        /** Replace the kept chord at `index` with a typed one. The old one stays on offer. */
         post: operations["replace_step_function_replace_step_post"];
         delete?: never;
         options?: never;
@@ -472,8 +455,42 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Swap the kept chord at `index` for one of its alternatives. The chords after it are */
+        /** Swap the kept chord at `index` for one of those on offer beside it. */
         post: operations["swap_step_function_swap_step_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/function/get_composer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The Composer page's always-on prompts and cues (data/composer.json). */
+        post: operations["get_composer_function_get_composer_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/function/set_composer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Save the prompts and cues and give them to the engine. An offline engine gets them with the */
+        post: operations["set_composer_function_set_composer_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -564,7 +581,10 @@ export interface components {
              */
             leads: components["schemas"]["LeadView"][];
         };
-        /** ChordView */
+        /**
+         * ChordView
+         * @description A chord on the map.
+         */
         ChordView: {
             /** Id */
             id: number;
@@ -572,8 +592,8 @@ export interface components {
             parent: number;
             /** Layer */
             layer: number;
-            /** First */
-            first: number;
+            /** Status */
+            status: string;
             /** Cid */
             cid: string;
             /** Rn */
@@ -588,26 +608,11 @@ export interface components {
             notes: number[];
             /** Names */
             names: string[];
-            /** Syntax Cost */
-            syntax_cost: number;
-            /** Vl Cost */
-            vl_cost: number;
-            /** Phrase Cost */
-            phrase_cost: number;
-            /** Step Cost */
-            step_cost: number;
-            /** Total */
-            total: number;
-            /** Rule */
-            rule: string;
-            /** Marks */
-            marks: components["schemas"]["MarkView"][];
-            /** Cadence */
-            cadence: string;
-            /** Cadence Name */
-            cadence_name: string;
-            /** Status */
-            status: string;
+            /**
+             * Degrees
+             * @default []
+             */
+            degrees: string[];
             /**
              * Alt Rn
              * @default
@@ -618,11 +623,20 @@ export interface components {
              * @default
              */
             also: string;
-            /**
-             * Degrees
-             * @default []
-             */
-            degrees: string[];
+            /** Chance */
+            chance: number;
+            /** Seen */
+            seen: number;
+            /** Out Of */
+            out_of: number;
+            /** Total */
+            total: number;
+            /** Rule */
+            rule: string;
+            /** Cadence */
+            cadence: string;
+            /** Cadence Name */
+            cadence_name: string;
             /**
              * Leads
              * @default []
@@ -635,6 +649,105 @@ export interface components {
         CommitProgressionArgs: {
             /** Name */
             name: string;
+        };
+        /** Composer */
+        Composer: {
+            /**
+             * Prompts
+             * @default []
+             */
+            prompts: components["schemas"]["Prompt"][];
+            /**
+             * Prompt Route
+             * @default add
+             * @enum {string}
+             */
+            prompt_route: "add" | "own";
+            /**
+             * Cues
+             * @default []
+             */
+            cues: components["schemas"]["Cue"][];
+        };
+        /**
+         * Controls
+         * @description Sampling controls a cue sets, under MRT2's names. None leaves one as it is.
+         */
+        Controls: {
+            /** Musiccoca */
+            musiccoca?: number | null;
+            /** Notes */
+            notes?: number | null;
+            /** Drums */
+            drums?: number | null;
+            /** Temperature */
+            temperature?: number | null;
+        };
+        /** Cue */
+        Cue: {
+            /** Id */
+            id: string;
+            /**
+             * Name
+             * @default New cue
+             */
+            name: string;
+            /**
+             * On
+             * @default []
+             */
+            on: string[];
+            /**
+             * Start
+             * @default bar
+             * @enum {string}
+             */
+            start: "now" | "beat" | "bar";
+            /**
+             * Bars
+             * @default 4
+             */
+            bars: number;
+            /**
+             * Again
+             * @default restart
+             * @enum {string}
+             */
+            again: "restart" | "extend" | "ignore";
+            /**
+             * Then
+             * @default
+             */
+            then: string;
+            /**
+             * Prompts
+             * @default []
+             */
+            prompts: components["schemas"]["Prompt"][];
+            /**
+             * Others
+             * @default 1
+             */
+            others: number;
+            /**
+             * Fade Beats
+             * @default 0
+             */
+            fade_beats: number;
+            /**
+             * @default {
+             *       "play": "keep"
+             *     }
+             */
+            notes: components["schemas"]["Notes"];
+            /**
+             * @default {
+             *       "play": "keep"
+             *     }
+             */
+            drums: components["schemas"]["Drums"];
+            /** @default {} */
+            controls: components["schemas"]["Controls"];
         };
         /** DeleteSavedArgs */
         DeleteSavedArgs: {
@@ -652,6 +765,28 @@ export interface components {
         DropStepArgs: {
             /** Index */
             index: number;
+        };
+        /**
+         * Drums
+         * @description What a cue does to the DRUMS lane: keep (the Drums page) | free (the model drums as
+         *     it likes) | silent | grid (the Drums page's grid, even while that page is off).
+         */
+        Drums: {
+            /**
+             * Play
+             * @default keep
+             * @enum {string}
+             */
+            play: "keep" | "free" | "silent" | "grid";
+        };
+        /** Envelope[Composer] */
+        Envelope_Composer_: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            data: components["schemas"]["Result_Composer_"];
         };
         /** Envelope[OptionResult] */
         Envelope_OptionResult_: {
@@ -709,52 +844,14 @@ export interface components {
         };
         /** ExploreArgs */
         ExploreArgs: Record<string, never>;
+        /** GetComposerArgs */
+        GetComposerArgs: Record<string, never>;
         /** GetStateArgs */
         GetStateArgs: Record<string, never>;
-        /** GraphView */
-        GraphView: {
-            /** Key Name */
-            key_name: string;
-            /** Chord Nodes */
-            chord_nodes: number;
-            /** Progression Edges */
-            progression_edges: number;
-            /** Expanded Nodes */
-            expanded_nodes: number;
-            /** Vocabulary */
-            vocabulary: number;
-        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
-        };
-        /** LayerView */
-        LayerView: {
-            /** Layer */
-            layer: number;
-            /** Frontier */
-            frontier: number[];
-            /** Frontier Rns */
-            frontier_rns: string[];
-            /** Nodes Visited */
-            nodes_visited: number;
-            /** Edges Followed */
-            edges_followed: number;
-            /** Voicings Scored */
-            voicings_scored: number;
-            /** Newly Expanded */
-            newly_expanded: number;
-            /** Candidates */
-            candidates: number;
-            /** Kept */
-            kept: number;
-            /** Pruned */
-            pruned: number;
-            /** Cadences */
-            cadences: number;
-            /** Ms */
-            ms: number;
         };
         /**
          * LeadView
@@ -772,14 +869,25 @@ export interface components {
             /** Detail */
             detail: string;
         };
-        /** MarkView */
-        MarkView: {
-            /** Kind */
-            kind: string;
-            /** Text */
-            text: string;
-            /** Cost */
-            cost: number;
+        /**
+         * Notes
+         * @description What a cue does to the NOTES lane.
+         *
+         *     play: keep (the texture in the top bar) | block | arpeggio | improvise (that texture)
+         *           | free (the model chooses every pitch in the range) | silent
+         *     low, high: the MIDI range the notes are kept in; chords move by octaves to fit
+         */
+        Notes: {
+            /**
+             * Play
+             * @default keep
+             * @enum {string}
+             */
+            play: "keep" | "block" | "arpeggio" | "improvise" | "free" | "silent";
+            /** Low */
+            low?: number | null;
+            /** High */
+            high?: number | null;
         };
         /** OptionResult */
         OptionResult: {
@@ -811,8 +919,19 @@ export interface components {
              */
             explanation: string;
         };
-        /** RefreshOptionsArgs */
-        RefreshOptionsArgs: Record<string, never>;
+        /**
+         * Prompt
+         * @description One MusicCoCa text prompt and its weight in the style blend.
+         */
+        Prompt: {
+            /** Text */
+            text: string;
+            /**
+             * Weight
+             * @default 1
+             */
+            weight: number;
+        };
         /** RemoveStepArgs */
         RemoveStepArgs: {
             /** Index */
@@ -834,6 +953,10 @@ export interface components {
         };
         /** RestartEngineArgs */
         RestartEngineArgs: Record<string, never>;
+        /** Result[Composer] */
+        Result_Composer_: {
+            result: components["schemas"]["Composer"];
+        };
         /** Result[OptionResult] */
         Result_OptionResult_: {
             result: components["schemas"]["OptionResult"];
@@ -884,27 +1007,16 @@ export interface components {
             search_id: number;
             /** Key Name */
             key_name: string;
+            /** Depth */
+            depth: number;
+            /** Source */
+            source: string;
             start: components["schemas"]["ChordView"];
             /** Nodes */
             nodes: components["schemas"]["ChordView"][];
-            /** Layers */
-            layers: components["schemas"]["LayerView"][];
-            graph: components["schemas"]["GraphView"];
-            /** Elapsed Ms */
-            elapsed_ms: number;
-            /** Width */
-            width: number;
-            /** Depth */
-            depth: number;
-            /** Options */
-            options: number;
             back_start: components["schemas"]["ChordView"];
             /** Back Nodes */
             back_nodes: components["schemas"]["ChordView"][];
-            /** Back Layers */
-            back_layers: components["schemas"]["LayerView"][];
-            /** Back Elapsed Ms */
-            back_elapsed_ms: number;
         };
         /** SessionView */
         SessionView: {
@@ -957,6 +1069,10 @@ export interface components {
             major_tonics: string[];
             /** Minor Tonics */
             minor_tonics: string[];
+        };
+        /** SetComposerArgs */
+        SetComposerArgs: {
+            composer: components["schemas"]["Composer"];
         };
         /** SetDrumsArgs */
         SetDrumsArgs: {
@@ -1369,39 +1485,6 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["SetStyleLayersArgs"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Envelope_SessionView_"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    refresh_options_function_refresh_options_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["RefreshOptionsArgs"];
             };
         };
         responses: {
@@ -2006,6 +2089,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Envelope_SessionView_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_composer_function_get_composer_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["GetComposerArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_Composer_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_composer_function_set_composer_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetComposerArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_Composer_"];
                 };
             };
             /** @description Validation Error */

@@ -94,7 +94,7 @@ export function TypingGuide() {
         </p>
         <p>
           <b>Before first</b> works backwards from your first chord, so you can set a reference chord and build in both
-          directions. Moves the walkers' rules don't cover are still allowed; they're labelled as typed.
+          directions. Any chord is allowed; one that never comes there in the corpus says so.
         </p>
       </div>
     </div>

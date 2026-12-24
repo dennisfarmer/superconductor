@@ -1,45 +1,14 @@
-# Walker settings: the shape of the beam search and its scoring dials.
-#
-# The server reads this file whenever it needs the session (server/atlas.py,
-# walker_config), so an edit applies the next time the walkers are sent. Values out
-# of range are clamped; a missing key keeps its default. The defaults below
-# reproduce the behaviour built into the rules (server/theory/syntax.py,
-# server/theory/phrase.py, server/theory/voicing.py).
-#
-#   step = syntax_weight × rule cost + voice leading + phrase
+# The size of the chord map (server/harmony). Read each time the map is drawn, so an edit
+# applies at the next "Suggest". What is suggested, and in what order, isn't set here: it
+# comes from counts of real music (server/harmony/evidence.py).
 
-# ---- search shape ----
-
-# Paths each walker keeps per layer (2 to 40).
-width = 12
-
-# Layers of lookahead, both directions (1 to 6).
-depth = 4
-
-# Chords in the first column, one per harmony; ii and ii7 count separately (2 to 14).
-# Raise it when a chord you expect is crowded out.
+# Chords in the first column, one per harmony (2 to 14). V and V7 count as two.
 options = 8
 
-# ---- scoring ----
+# Paths in all, in each direction (2 to 40). Every option gets its best one; the rest go to
+# the next best ways to a different kind of close.
+paths = 12
 
-# Rule limit: the costliest harmonic move a walker will follow at all (0.5 to 6.0).
-# Low: textbook moves only. Above 4.0, retrogressions such as V -> IV become possible.
-max_syntax = 3.0
-
-# Rule weight: how much a move's rule cost counts against voice leading (0.0 to 4.0).
-# 0: voice leading alone decides; high: harmonic grammar dominates.
-syntax_weight = 1.5
-
-# Chromatic colour: × the extra cost of applied (0.35), borrowed (0.45) and
-# chromatic (0.55) chords (-2.0 to 3.0). 0: no preference; negative: the walkers
-# seek them out.
-colour = 1.0
-
-# Cadence pull: × the bonus for reaching a cadence (PAC -0.9, IAC -0.5, PHC -0.5,
-# HC/PC -0.45, DC -0.35) (0.0 to 4.0). 0: phrases wander without closing.
-cadence_pull = 1.0
-
-# Smoothness: × the cost of voices moving (0.3 per semitone in S, A, T; 0.08 in the
-# bass; -0.2 per held common tone) (0.1 to 4.0). Low: leaps welcome; high: hug the
-# common tones. The voice-leading rules still apply.
-smooth = 1.0
+# Columns: the longest path (1 to 6). A phrase needs four chords to close, so below 3 many
+# options will have no cadence to lead to.
+depth = 4

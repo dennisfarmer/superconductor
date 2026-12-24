@@ -1,7 +1,7 @@
 import { createRoot } from "react-dom/client";
 import { ErrorBoundary } from "react-error-boundary";
 import type { FallbackProps } from "react-error-boundary";
-import "./atlas.css";
+import "./composer.css";
 import { App } from "./App";
 
 function Fallback({ error }: FallbackProps) {

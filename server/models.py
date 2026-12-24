@@ -9,17 +9,12 @@ from __future__ import annotations
 from pydantic import BaseModel, Field
 
 
-class MarkView(BaseModel):
-    kind: str
-    text: str
-    cost: float
-
-
 class ChordView(BaseModel):
+    """A chord on the map."""
     id: int
     parent: int
     layer: int
-    first: int
+    status: str        # start | plan | typed | grown (planned on from a typed chord)
     cid: str
     rn: str
     symbol: str
@@ -27,61 +22,29 @@ class ChordView(BaseModel):
     family: str
     notes: list[int]
     names: list[str]
-    syntax_cost: float
-    vl_cost: float
-    phrase_cost: float
-    step_cost: float
-    total: float
-    rule: str
-    marks: list[MarkView]
-    cadence: str
-    cadence_name: str
-    status: str
+    degrees: list[str] = []      # scale degree of each voice
     alt_rn: str = ""   # the other Roman numeral for the same pitches (VI for V/ii)
     also: str = ""     # why each name applies
-    degrees: list[str] = []      # scale degree of each voice
+    chance: float      # its share of what comes there, given the two chords before
+    seen: int          # how often it came straight after the chord before, ...
+    out_of: int        # ... out of how many
+    total: float       # surprise of the whole path to here, in bits (lower: more usual)
+    rule: str          # what theory calls the move
+    cadence: str       # where the plan closes ("" along the way)
+    cadence_name: str
     leads: list[LeadView] = []   # the edge between this chord and its parent, in time order
-
-
-class LayerView(BaseModel):
-    layer: int
-    frontier: list[int]
-    frontier_rns: list[str]
-    nodes_visited: int
-    edges_followed: int
-    voicings_scored: int
-    newly_expanded: int
-    candidates: int
-    kept: int
-    pruned: int
-    cadences: int
-    ms: float
-
-
-class GraphView(BaseModel):
-    key_name: str
-    chord_nodes: int
-    progression_edges: int
-    expanded_nodes: int
-    vocabulary: int
 
 
 class SearchView(BaseModel):
     search_id: int
     key_name: str
+    depth: int
+    source: str        # what the chances were counted in
     start: ChordView
     nodes: list[ChordView]
-    layers: list[LayerView]
-    graph: GraphView
-    elapsed_ms: float
-    width: int
-    depth: int
-    options: int
     # the backward tree: what could come before the first chord (ids from BACK_BASE)
     back_start: ChordView
     back_nodes: list[ChordView]
-    back_layers: list[LayerView]
-    back_elapsed_ms: float
 
 
 class AltView(BaseModel):

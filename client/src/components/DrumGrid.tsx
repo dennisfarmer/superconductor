@@ -1,4 +1,4 @@
-// The Drums page (/#drums, under the atlas's top bar): MRT2's DRUMS
+// The Drums page (/#drums, under the composer's top bar): MRT2's DRUMS
 // input, one value per 40 ms frame. -1: the model chooses, 0: no hit, 1: a hit now.
 // The model picks the drum sound; this lane only says when hits happen.
 //
@@ -7,7 +7,7 @@
 // frame and 0 for the rest of the cell (a finer subdivision gives shorter cells, so
 // more room for hits). Free and rest cells hold their value for the whole cell.
 //
-// The grid is saved in the session (server.atlas.set_drums) and sent to the engine,
+// The grid is saved in the session (server.composer.set_drums) and sent to the engine,
 // the local one or the SuperConductor sink, as settings.drum_grid. How strongly MRT2
 // follows the grid is cfg_scales.drums, a knob in the controls row under the top bar.
 //
@@ -231,7 +231,7 @@ function DrumControl({ settings, sink, sendHarmony, sendDrums, onSend }: DrumsPa
             className={"ctl drums-prompt" + (off || !sink || released ? " off" : "")}
             title={
               released
-                ? "Released: Atlas removed the drums prompt and is not sending it. Turn drums back on under to client to send this weight again."
+                ? "Released: Composer removed the drums prompt and is not sending it. Turn drums back on under to client to send this weight again."
                 : sink
                   ? "drum_prompt: weight of the style prompt \"drums\" in the SuperConductor client's recipe (client_midi /prompts), next to its other prompts. 0 removes it."
                   : "drum_prompt: SuperConductor only (make run); the local engine doesn't use it"

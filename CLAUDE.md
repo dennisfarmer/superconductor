@@ -5,17 +5,20 @@ Ollama is installed with qwen3:4b-instruct, so the path descriptions (server/nar
 
 # Layout
 
-- `server/`: Python (FastAPI). `theory/` is the music theory, `graph/` the harmony graph and
-  the `BeamSearch` walker, `atlas.py` the session and endpoints, `app.py` the HTTP server
+- `composer/`: the Composer layer (cues, events, the record of what was sent), used by
+  both the engine and the app server. README.md explains it.
+- `server/`: Python (FastAPI). `theory/` is what chords and rules are, `harmony/` what comes
+  next (evidence, planner, voices, tree; docs/CRITERIA.md), `progression.py` editing the kept
+  chords, `composer.py` the session and endpoints, `app.py` the HTTP server
   (`POST /function/<name>`, `/healthz`, the built client), `store.py` the session file
   (`data/session.json`), `narrate.py` the LLM call, `engine_client.py` the audio engine's API.
 - `client/`: React + TypeScript (Vite, strict). `src/App.tsx` owns the page state;
   `src/components/` are the sections. `src/api-types.ts` is generated from the server's
   OpenAPI schema: `npm --prefix client run gen-types` with the API on :8763.
 - `audio_engine/`: the Magenta / SuperConductor-sink engine (separate process).
-- Conda env `sc_env_atlas`. `make run` / `make start` build the client when needed;
+- Conda env `sc_env_composer`. `make run` / `make start` build the client when needed;
   `make dev` runs the API with reload on :8763 and Vite on :9103.
-- `pytest tests/` checks that the session file saves and loads.
+- `pytest tests/` checks the session file, cue timing and what reaches a stand-in client.
 
 
 # sndpeek

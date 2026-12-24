@@ -1,5 +1,5 @@
 // The Sound tab with the SuperConductor sink (make run): what the SuperConductor
-// client sends to MRT2 besides Atlas's notes and drums, live, as its camera overlay
+// client sends to MRT2 besides Composer's notes and drums, live, as its camera overlay
 // shows it (client_midi GET /input, see MIDI_MSG_PROTOCOL.md). Read-only: the
 // objects in front of the camera set these.
 //
@@ -49,7 +49,7 @@ export function SuperConductorInput({ view, url }: { view: ScInputView | null; u
           title={"client_midi at " + url + (view.connected ? ": connected to the MRT2 server" : ": not connected to the MRT2 server")}
         ></span>
       </div>
-      <p className="sc-sub">From the SuperConductor client (camera objects), live. Atlas sends only the NOTES and DRUMS input.</p>
+      <p className="sc-sub">From the SuperConductor client (camera objects), live. Composer sends only the NOTES and DRUMS input.</p>
       {rows.length === 0 && <p className="empty">No prompts yet: put an object in front of the camera, or set a base prompt.</p>}
       {rows.map((r, i) => (
         <div

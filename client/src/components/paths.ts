@@ -3,7 +3,7 @@
 
 import type { ChordView, SearchView } from "../api";
 
-// Ids of the backward search tree start here (server.atlas.BACK_BASE).
+// Ids of the backward search tree start here (server.composer.BACK_BASE).
 export const BACK_BASE = 100000;
 
 export type NodeMap = Record<number, ChordView>;

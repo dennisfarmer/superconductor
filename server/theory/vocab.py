@@ -417,7 +417,7 @@ _KEYS: dict[str, Key] = {}
 
 def key_id_of(tonic: str, mode: str, extended: bool = False) -> str:
     """A key's id: "C|major", or "C|major|ext" for its vocabulary with the added-note
-    chords (add9, add11, 6) that the walkers may then use."""
+    chords (add9, add11, 6) that may then be suggested."""
     return tonic + "|" + mode + ("|ext" if extended else "")
 
 
@@ -760,7 +760,7 @@ def alias_chord(key_id: str, cid: str, c: ChordSpec):
 
 def register_chord(key_id: str, c: ChordSpec) -> ChordSpec:
     """Make a typed chord known to `spec_of` (the search vocabulary itself is unchanged,
-    so walkers can start from or arrive at it, but never invent it). Returns the spec to
+    so a typed chord can be built on, but is never suggested). Returns the spec to
     use: an existing one when it is the same chord with the same analysis."""
     vocab_for(key_id)
     known = _BY_CID[key_id]

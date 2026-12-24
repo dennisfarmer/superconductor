@@ -1,4 +1,4 @@
-"""SuperConductor Atlas audio engine: Magenta RealTime 2, streaming forever.
+"""SuperConductor Composer audio engine: Magenta RealTime 2, streaming forever.
 
 The engine owns the model and the sound card. It never stops generating; what it
 plays is steered by *timelines* posted over HTTP by the app server:
@@ -36,16 +36,26 @@ on a 40 ms clock and every timeline it enters is rendered into a Pattern (notes 
 drums lanes, see superconductor_server/mrt2_server.py) and POSTed to the
 SuperConductor client's client_midi (default http://localhost:9105), which plays it
 through the MRT2 server with SuperConductor's prompts. /style doesn't apply there:
-SuperConductor owns the prompts. The sampling controls (temperature, top_k,
+the style is SuperConductor's recipe plus the Composer page's prompts. The sampling controls (temperature, top_k,
 cfg_scales) are POSTed to client_midi's /controls, which relays them to the server
 as UpdateControls; in local mode they go straight into generate(). drum_prompt (0..1,
 the Drums page) is the weight of the style prompt "drums", POSTed to client_midi's
 /prompts, which adds it to the client's recipe; sink only (local mode ignores it).
+Cues (composer/): a CuePlayer sits on the conductor's beat clock. An event
+(POST /event) starts the cues that listen for it; while they play they add style prompts
+and can take over the notes, the drums and the sampling controls. The prompts of the
+Composer and Drums pages go out as one set, to client_midi's /prompts (added to the
+camera's recipe) or its /recipe (the whole recipe). Every request to client_midi is kept
+in a Ledger with its reason (GET /sent).
 Tempo sync (POST /sync, the BPM page): the sink follows the SuperConductor server's
 heard tempo and lines its beat one up with the server's (SinkEngine._syncer).
 
 HTTP API (JSON, CORS open, default port 9104):
   GET  /status
+  GET  /sent?after=N                 what was sent to client_midi after entry N, and what it has now
+  POST /event {"name": "piano.touched"}   something happened: starts the cues that listen for it
+  POST /cue {"id": "...", "play": bool}   start or stop one cue by hand ({"play": false}: all)
+  POST /composer {...}               the prompts and cues (composer/model.py)
   POST /timeline {"role": "idle"|"preview"|"play", "chords": [{"label", "symbol", "notes"}], "id"}
   POST /release                      -> drop preview/play, back to idle
   POST /style    {"prompt": "..."}  or  {"layers": [{"text": "...", "weight": 0.7}, ...]}  (embedding blend)
@@ -56,7 +66,7 @@ HTTP API (JSON, CORS open, default port 9104):
   POST /mix {"volume": 0..1.5, "muted": bool}   output level, applied at the speaker (no buffer delay)
   POST /shutdown {}   finish the current chunk, close the audio stream and the HTTP server, exit
   POST /sync {"on": bool}   sink only: follow the SuperConductor server's tempo and beat one
-  POST /output {"harmony": bool?, "drums": bool?}   sink only: whether Atlas sends that
+  POST /output {"harmony": bool?, "drums": bool?}   sink only: whether Composer sends that
                  page to the client. false resets it to the model default (NOTES or DRUMS
                  lane cleared, its cfg_scales key removed, and for drums the "drums" prompt
                  removed) and then leaves it alone, so another program can take it
@@ -70,19 +80,29 @@ import json
 import logging
 import math
 import queue
+import sys
 import threading
 import time
 from collections import deque
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
 
 import numpy as np
+
+# this file is run as a script; composer/ is beside audio_engine/
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from composer.ledger import Ledger  # noqa: E402
+from composer.model import BAR_BEATS, READY_WEIGHT, Composer  # noqa: E402
+from composer.player import CuePlayer, fold_chord  # noqa: E402
 
 log = logging.getLogger("engine")
 
 FRAME_RATE = 25
 SAMPLE_RATE = 48_000
 FRAME_SAMPLES = SAMPLE_RATE // FRAME_RATE  # 1920
+BEAT_EPS = 1e-6  # beats: rounding error allowed when comparing beat positions
 
 
 @dataclass
@@ -145,9 +165,7 @@ def cfg_scales(body: dict, base: dict | None = None) -> dict:
 # the Drums page's style prompt (Settings.drum_prompt is its weight)
 DRUM_PROMPT = "drums"
 
-# the drum grid's bar, and the bar the tempo sync lines up with the server's
-BAR_BEATS = 4
-# the tempo range the page allows (server/atlas.py set_tempo)
+# the tempo range the page allows (server/composer.py set_tempo)
 SYNC_BPM_MIN, SYNC_BPM_MAX = 40.0, 180.0
 
 
@@ -221,9 +239,16 @@ class Conductor:
         # beats since start, advanced by 1 / frames_per_beat each frame: a tempo change
         # changes how fast it moves, never where it is (frame / frames_per_beat would jump)
         self.beat_pos = 0.0
-        self.chord_start = 0
+        self.chord_start = 0  # frame the chord started on
+        self.chord_beat = 0.0  # beat it started on: chords change on the beat clock, like bars
         self.current_notes: list = []
-        self.entries = 0  # timelines entered so far (the sink re-renders on each)
+        self.voiced: list = []  # current_notes as sent, moved into a cue's range
+        self.entries = 0  # timelines entered so far
+        self.player: CuePlayer | None = CuePlayer()  # None in a clone: its mix stays as it is
+        self.mix = self.player.mix
+        # what the last frames changed, and why: "pattern" | "prompts" | "controls" -> reasons
+        self.changes: dict = {}
+        self._reattacked = False
         self.lock = threading.Lock()
 
     def clone(self) -> "Conductor":
@@ -233,7 +258,8 @@ class Conductor:
             c = Conductor(self.settings)
             c.idle, c.active = self.idle, self.active
             c.index, c.frame, c.chord_start = self.index, self.frame, self.chord_start
-            c.beat_pos = self.beat_pos
+            c.beat_pos, c.chord_beat = self.beat_pos, self.chord_beat
+            c.player, c.mix = None, self.mix
             c.current_notes = list(self.current_notes)
             c.entries = self.entries
             return c
@@ -262,16 +288,39 @@ class Conductor:
     def _timeline(self) -> Timeline:
         return self.active if self.active is not None else self.idle
 
-    def _chord_frames(self) -> int:
-        s = self.settings
-        return max(1, round(s.frames_per_beat() * s.beats_per_chord))
+    def take_changes(self) -> dict:
+        """What changed since the last call (called by the thread that makes the frames)."""
+        out, self.changes = self.changes, {}
+        return out
+
+    def _changed(self, what: str, why: list):
+        self.changes.setdefault(what, []).extend(why)
+
+    def _tick_player(self) -> bool:
+        """Take the cue player's mix for this frame. True when the notes asked for changed."""
+        why = self.player.tick(self.beat_pos)
+        if not why:
+            return False
+        old, self.mix = self.mix, self.player.mix
+        if (old.prompts, old.others) != (self.mix.prompts, self.mix.others):
+            self._changed("prompts", why)
+        if old.controls != self.mix.controls:
+            self._changed("controls", why)
+        notes = old.notes_key() != self.mix.notes_key()
+        if notes or old.drums_play != self.mix.drums_play:
+            self._changed("pattern", why)
+        return notes
+
+    def drum_mode(self) -> str:
+        play = self.mix.drums_play
+        return self.settings.drum_grid["mode"] if play == "keep" else play
 
     def _beat_step(self) -> float:
         return 1.0 / self.settings.frames_per_beat()
 
     def _on_beat(self) -> bool:
         """This frame starts a beat (a whole number of beats falls inside it)."""
-        return math.floor(self.beat_pos + 1e-9) != math.floor(self.beat_pos - self._beat_step() + 1e-9)
+        return math.floor(self.beat_pos + BEAT_EPS) != math.floor(self.beat_pos - self._beat_step() + BEAT_EPS)
 
     def _enter(self, tl: Timeline):
         """Switch timelines; skip the first chord if it is the one already sounding."""
@@ -283,35 +332,50 @@ class Conductor:
             start = 1
         self.index = start
         self.chord_start = self.frame
+        self.chord_beat = float(math.floor(self.beat_pos + BEAT_EPS))  # timelines switch on beats
         self.entries += 1
+        what = {"idle": "chord loop", "preview": "path hovered", "play": "play all"}[tl.role]
+        self._changed("pattern", [f"{what}: {' '.join(c.symbol or c.label for c in tl.chords[:8])}"])
         self._begin_chord()
 
     def _begin_chord(self):
         self.current_notes = list(self._timeline().chords[self.index].notes)
 
     # --- textures ---
-    def _hold(self, tokens: list, pitches: list, pos: int, sustain: int):
+    def _hold(self, tokens: list, pitches: list, attack: bool, sustain: int):
         # every chord change re-attacks the whole voicing: a common tone sent as a
         # continuation was struck seconds ago and has decayed, so it would be inaudible
         for p in pitches:
-            tokens[p] = 2 if pos == 0 else sustain
+            tokens[p] = 2 if attack else sustain
 
-    def _texture_tokens(self, pos: int, chord: Chord, timeline_id: str) -> list:
+    def _texture_tokens(self, pos: int, chord: Chord, attack: bool) -> list:
+        """The notes vector. `attack`: the chord starts on this frame, or a cue just
+        changed how it is played, so it is struck (again)."""
         s = self.settings
         tokens = [0] * 128
         sustain = 3 if s.articulation == "auto" else 1
         notes = self.current_notes
-        tex = s.texture
+        span = self.mix.note_range
+        if span:
+            notes = fold_chord(notes, *span)
+        self.voiced = notes
+        tex = s.texture if self.mix.notes_play == "keep" else self.mix.notes_play
+        if tex == "silent":
+            return tokens
+        if tex == "free":
+            lo, hi = span or (0, 127)
+            return [-1 if lo <= p <= hi else 0 for p in range(128)]
         if tex == "block" or not notes:
-            self._hold(tokens, notes, pos, sustain)
+            self._hold(tokens, notes, attack, sustain)
             return tokens
         eighth = max(1.0, s.frames_per_beat() / 2)
         step = int(pos / eighth)
-        step_start = pos == 0 or int((pos - 1) / eighth) != step
+        step_start = attack or int((pos - 1) / eighth) != step
         if tex == "arpeggio":
-            bass, upper = notes[0], sorted(notes[1:])
-            self._hold(tokens, [bass], pos, 1)
-            ladder = sorted(set(upper + [p + 12 for p in upper if p + 12 <= 96]))
+            bass, upper = notes[0], sorted(notes[1:] or notes)
+            self._hold(tokens, [bass], attack, 1)
+            top = span[1] if span else 96
+            ladder = sorted(set(upper + [p + 12 for p in upper if p + 12 <= top]))
             pattern = ladder + ladder[-2:0:-1]  # up, then back down without repeating the ends
             p = pattern[step % len(pattern)]
             tokens[p] = 2 if step_start else 1
@@ -320,25 +384,26 @@ class Conductor:
             # the bass anchors the harmony; the model chooses which of the other
             # allowed pitches to play, and when
             classes = set(chord.scale) or {n % 12 for n in notes}
-            lo, hi = IMPROVISE_RANGE
+            lo, hi = span or IMPROVISE_RANGE
             for p in range(lo, hi + 1):
                 if p % 12 in classes:
                     tokens[p] = -1
-            tokens[notes[0]] = 2 if pos == 0 else 3
+            tokens[notes[0]] = 2 if attack else 3
             return tokens
-        self._hold(tokens, notes, pos, sustain)
+        self._hold(tokens, notes, attack, sustain)
         return tokens
 
     def _drum_token(self) -> tuple[int, int]:
         """(drum_pianoroll value, grid cell) for the current frame, on the beat clock."""
         g = self.settings.drum_grid
-        if g["mode"] != "grid":
-            return (0 if g["mode"] == "silent" else -1), -1
-        k = math.floor(self.beat_pos * g["per_beat"] + 1e-9)
+        mode = self.drum_mode()
+        if mode != "grid":
+            return (0 if mode == "silent" else -1), -1
+        k = math.floor(self.beat_pos * g["per_beat"] + BEAT_EPS)
         cell = k % len(g["cells"])
         value = g["cells"][cell]
         if value == 1:
-            first = self.frame == 0 or math.floor((self.beat_pos - self._beat_step()) * g["per_beat"] + 1e-9) != k
+            first = self.frame == 0 or math.floor((self.beat_pos - self._beat_step()) * g["per_beat"] + BEAT_EPS) != k
             value = 1 if first else g["after_hit"]
         return value, cell
 
@@ -354,8 +419,12 @@ class Conductor:
                     self.release_pending = False
                     self._enter(self.idle)
             tl = self._timeline()
-            if self.frame - self.chord_start >= self._chord_frames():
+            beats = self.settings.beats_per_chord
+            if self.beat_pos - self.chord_beat >= beats - BEAT_EPS:
                 self.chord_start = self.frame
+                # a whole chord on, so rounding to frames never adds up (or here, if the
+                # chord length was just made shorter)
+                self.chord_beat = max(self.chord_beat + beats, float(math.floor(self.beat_pos + BEAT_EPS)))
                 self.index += 1
                 if self.index >= len(tl.chords):
                     if tl.role == "play":
@@ -366,6 +435,11 @@ class Conductor:
                     else:
                         self.index = 0
                 self._begin_chord()
+                if self._reattacked:
+                    # the loop sent mid-chord starts with an extra attack: send it again
+                    # from a chord start, before it comes round
+                    self._reattacked = False
+                    self._changed("pattern", ["loop lined up with the chord change"])
             if self.index >= len(tl.chords):
                 # never index past a timeline (a stale index would wedge generation)
                 log.warning("index %d past %s timeline of %d chords; restarting it", self.index, tl.role, len(tl.chords))
@@ -374,7 +448,10 @@ class Conductor:
                 self._begin_chord()
             pos = self.frame - self.chord_start
             chord = tl.chords[self.index]
-            tokens = self._texture_tokens(pos, chord, tl.id)
+            struck = self.player is not None and self._tick_player()
+            if struck and pos > 0:
+                self._reattacked = True
+            tokens = self._texture_tokens(pos, chord, pos == 0 or struck)
             drum, drum_cell = self._drum_token()
             meta = FrameMeta(
                 role=tl.role,
@@ -382,8 +459,8 @@ class Conductor:
                 index=self.index,
                 label=chord.label,
                 symbol=chord.symbol,
-                beat=int(pos / self.settings.frames_per_beat()),
-                beat_frac=(pos / self.settings.frames_per_beat()) % 1.0,
+                beat=int(self.beat_pos - self.chord_beat + BEAT_EPS),
+                beat_frac=max(0.0, self.beat_pos - self.chord_beat) % 1.0,
                 drum=drum,
                 drum_cell=drum_cell,
                 beat_pos=self.beat_pos,
@@ -495,8 +572,10 @@ class Engine:
         self.style_tokens: list = []
         self.style_cache: dict = {}  # exact saved tokens for single prompts (presets)
         self.embed_cache: dict = {}
-        self.style_layers: list = []
+        self.style_layers: list = []  # the Sound tab's prompts; a cue's are mixed in on top
         self.style_lock = threading.Lock()
+        self.style_version = 0
+        self.ledger = Ledger()
         if "style_tokens" in preset:
             # exact saved tokens: no re-embedding, bit-identical style conditioning
             self.style_cache[prompt] = list(preset["style_tokens"])
@@ -525,14 +604,21 @@ class Engine:
             log.info("embedded '%s' in %.0f ms", text, (time.time() - t0) * 1000)
         return self.embed_cache[text]
 
-    def _set_layers_now(self, layers: list):
-        """Blend several prompts: weighted mean of their embeddings, rescaled to the
-        layers' mean norm, then RVQ-tokenized. One layer at weight > 0 = plain prompt."""
+    def _clean(self, layers: list) -> list:
+        return [(str(t).strip(), max(0.0, float(w))) for t, w in layers if str(t).strip()]
+
+    def _refresh_style(self, version: int, why: list):
+        """Blend the Sound tab's prompts and the Composer page's: weighted mean of their
+        embeddings, rescaled to the layers' mean norm, then RVQ-tokenized. One prompt at
+        weight > 0 = plain prompt. Skipped when a newer blend has been asked for."""
         from magenta_rt.config import MUSICCOCA
 
-        layers = [(str(t).strip(), max(0.0, float(w))) for t, w in layers if str(t).strip()]
-        active = [(t, w) for t, w in layers if w > 0] or layers[:1]
         with self.style_lock:
+            if version != self.style_version:
+                return
+            mix = self.conductor.mix
+            layers = [(l["text"], l["weight"] * mix.others) for l in self.style_layers] + list(mix.prompts)
+            active = [(t, w) for t, w in layers if w > 0] or layers[:1]
             if len(active) == 1 and active[0][0] in self.style_cache:
                 tokens = self.style_cache[active[0][0]]
             else:
@@ -547,32 +633,52 @@ class Engine:
                 tokens = self.mrt.tokenize_style(blend).tolist()[: MUSICCOCA.rvq_truncation_level]
             self.style_tokens = tokens
             total = sum(w for _, w in active) or 1.0
-            self.style_layers = [{"text": t, "weight": w} for t, w in layers]
+            weights_now: dict = {}
+            for t, w in active:
+                weights_now[t] = round(weights_now.get(t, 0.0) + w, 3)
+            self.ledger.add("/style", weights_now, why, True)
             self.style_prompt = " + ".join(
                 f"{t} ({round(100 * w / total)}%)" if len(active) > 1 else t for t, w in active
             )
         log.info("style now: %s", self.style_prompt)
 
     def _set_style_now(self, prompt: str):
-        self._set_layers_now([(prompt, 1.0)])
+        self.style_layers = [{"text": prompt, "weight": 1.0}]
+        self._refresh_style(self.style_version, ["engine started"])
 
     def set_style(self, prompt: str):
-        """Embed off the generation thread so the stream never stalls."""
-        threading.Thread(target=self._set_style_now, args=(prompt,), daemon=True).start()
+        self.set_layers([(prompt, 1.0)])
 
     def set_layers(self, layers: list):
-        threading.Thread(target=self._set_layers_now, args=(layers,), daemon=True).start()
+        layers = self._clean(layers)
+        if layers:
+            self.style_layers = [{"text": t, "weight": w} for t, w in layers]
+            self.prompts_changed(["sound changed on the page"])
+
+    def prompts_changed(self, why: list):
+        """Embed off the generation thread so the stream never stalls."""
+        self.style_version += 1
+        threading.Thread(target=self._refresh_style, args=(self.style_version, why), daemon=True).start()
+
+    def set_composer(self, composer: Composer):
+        self.conductor.player.load(composer)
 
     def generate_one(self) -> tuple[np.ndarray, FrameMeta]:
         from magenta_rt.config import DRUM_PIANOROLL, MUSICCOCA, PIANOROLL_WITH_ONSETS
 
         tokens, meta = self.conductor.next_frame()
         s = self.settings
+        changes = self.conductor.take_changes()
+        if "prompts" in changes:
+            self.prompts_changed(changes["prompts"])
+        controls = mixed_controls(s, self.conductor.mix)
+        if "controls" in changes:
+            self.ledger.add("/controls", controls, changes["controls"], True)
         if s.synth:
             # the synth plays; Magenta generates nothing (it starts fresh when switched back)
             self.synth_was_on = True
             self.state = None
-            return self.synth.render(tokens, meta.drum, self.conductor.current_notes) * s.gain, meta
+            return self.synth.render(tokens, meta.drum, self.conductor.voiced) * s.gain, meta
         if self.synth_was_on:
             self.synth_was_on = False
             self.synth.reset()
@@ -584,9 +690,7 @@ class Engine:
         t0 = time.perf_counter()
         wav, self.state = self.mrt.generate(
             conditioning=cond,
-            cfg_scales=dict(s.cfg_scales),
-            temperature=s.temperature,
-            top_k=s.top_k,
+            **controls,
             frames=1,
             state=self.state,
         )
@@ -654,6 +758,7 @@ class Engine:
             "buffer_ms": (self.queue.qsize() * self.buffer_frames + len(self.playing_chunk) - self.playing_pos)
             * 1000 // FRAME_RATE,
             "settings": self.settings.__dict__,
+            "composer": self.conductor.player.view(),
             "playing": None
             if m is None
             else {
@@ -669,13 +774,13 @@ class Engine:
             },
         }
 
-    def settings_changed(self):
+    def settings_changed(self, why: list):
         pass  # the local engine reads settings frame by frame
 
-    def controls_changed(self):
+    def controls_changed(self, why: list):
         pass  # the same for temperature, top_k and cfg_scales
 
-    def prompts_changed(self):
+    def drum_prompt_changed(self, why: list):
         pass  # drum_prompt: SuperConductor's recipe only
 
     def save_recording(self):
@@ -723,10 +828,10 @@ def gate_pattern(pattern: dict | None, send_harmony: bool, send_drums: bool,
                  reset_harmony: bool, reset_drums: bool) -> dict | None:
     """The Pattern to POST to client_midi.
 
-    A lane Atlas is still sending is copied through. A lane that was just released is
+    A lane Composer is still sending is copied through. A lane that was just released is
     set to null (the server clears it: every frame -1, MRT2's default, as with no
     Pattern). After that reset has been delivered, the lane is left out, so a later
-    pattern doesn't put Atlas's values back and another program can set the lane.
+    pattern doesn't put Composer's values back and another program can set the lane.
     None means there is nothing to send (both lanes released, resets already delivered).
     """
     body: dict = {}
@@ -749,16 +854,42 @@ def gate_pattern(pattern: dict | None, send_harmony: bool, send_drums: bool,
         return None
     if reset_harmony or reset_drums:
         released = [name for name, on in (("harmony", reset_harmony), ("drums", reset_drums)) if on]
-        body["id"] = "atlas release " + "+".join(released)
+        body["id"] = "composer release " + "+".join(released)
     return body
 
 
-def controls_body(settings: Settings, send_harmony: bool, send_drums: bool,
+def mixed_controls(settings: Settings, mix) -> dict:
+    """The page's sampling controls with the ones a cue sets on top."""
+    out = settings.controls()
+    cue = dict(mix.controls)
+    if "temperature" in cue:
+        out["temperature"] = cue.pop("temperature")
+    if cue:
+        out["cfg_scales"] = cfg_scales(cue, out["cfg_scales"])
+    return out
+
+
+def loop_frames(beats: int, frames_per_beat: float, most: int) -> int:
+    """Frames in a loop of `beats`, repeated until it comes out (nearly) even. A pattern is
+    whole 40 ms frames and the server repeats it on its own, so a loop rounded to a frame
+    would slip a little against the beat clock, and against the next bar line, each time."""
+    one = beats * frames_per_beat
+    best, best_slip = max(1, round(one)), abs(one - round(one)) / one
+    for k in range(2, int(most / one) + 1):
+        slip = abs(k * one - round(k * one)) / (k * one)
+        if best_slip < 1e-5:
+            break
+        if slip < best_slip:
+            best, best_slip = round(k * one), slip
+    return best
+
+
+def controls_body(controls: dict, send_harmony: bool, send_drums: bool,
                   reset_harmony: bool = False, reset_drums: bool = False) -> dict:
     """UpdateControls for the client. A released lane's cfg_scales key is left out
     (a reset sets it to null, which the server drops back to MRT2's default).
     musiccoca, temperature and top_k are the shared generate() controls and always go."""
-    body = settings.controls()
+    body = dict(controls)
     scales = dict(body["cfg_scales"])
     if reset_harmony:
         scales["notes"] = None
@@ -789,6 +920,8 @@ class SinkEngine:
     to the SuperConductor client's client_midi, which plays it through the MRT2
     server. Same HTTP API as Engine, so the page and the app server don't change."""
 
+    MAX_LOOP_FRAMES = FRAME_RATE * 60  # a loop is repeated within this to keep it on the beat clock
+    PROMPTS_EVERY_S = 0.2  # while prompts fade; the camera page passes them on every 0.25 s
     MAX_PLAY_FRAMES = FRAME_RATE * 600  # a "play" timeline is rendered to its end, up to 10 min
 
     # tempo sync (POST /sync, the BPM page): see _syncer
@@ -815,7 +948,13 @@ class SinkEngine:
         self.sync_state: dict = {}  # what the last check saw and did (the BPM page shows it)
         self._pin_wanted = False
         self._pin_at = 0.0
-        self.dirty = False
+        self.dirty: list = []  # why the pattern must be sent again (empty: it needn't)
+        self.ledger = Ledger()
+        self.route = "add"  # Composer.prompt_route: "add" -> /prompts, "own" -> /recipe
+        self.camera_prompts = False  # the camera page is sending prompts of its own
+        self._prompts_sent = False  # this client has been given prompts, so it needs the empty set too
+        self._prompts_why: list = []  # prompts are due, and why
+        self._prompts_at = 0.0
         self.outbox: queue.Queue = queue.Queue(maxsize=1)  # the latest pattern wins
         # client_midi path -> body still to POST (/controls, /prompts); the latest per path wins
         self.posts: dict = {}
@@ -848,46 +987,81 @@ class SinkEngine:
     def set_layers(self, layers: list):
         self.style_prompt = " + ".join(str(t) for t, _ in layers)
 
-    def settings_changed(self):
+    def settings_changed(self, why: list):
         with self._gate:
-            self.dirty = True
+            self.dirty += why
 
-    def _post_latest(self, path: str, body: dict):
+    def _post_latest(self, path: str, body: dict, why: list):
         with self.posts_cv:
-            if path == "/controls" and path in self.posts:
-                body = merge_control_posts(self.posts[path], body)
-            self.posts[path] = body  # replaces an unsent older body (controls: merged)
+            if path in self.posts:
+                old, old_why = self.posts[path]
+                why = old_why + why
+                if path == "/controls":
+                    body = merge_control_posts(old, body)
+            self.posts[path] = (body, why)  # replaces an unsent older body (controls: merged)
             self.posts_cv.notify()
 
     def _controls_body(self) -> dict:
         return controls_body(
-            self.settings, self.send_harmony, self.send_drums,
+            mixed_controls(self.settings, self.conductor.mix), self.send_harmony, self.send_drums,
             self._harmony_cfg_pending, self._drums_cfg_pending,
         )
 
-    def controls_changed(self):
+    def controls_changed(self, why: list):
         with self._gate:
             body = self._controls_body()
-        self._post_latest("/controls", body)
+        self._post_latest("/controls", body, why)
 
-    def prompts_changed(self):
-        """The drums prompt. While drums are released this either finishes the reset
-        (weight 0, which removes it) or sends nothing, so a knob move can't put it back."""
+    def drum_prompt_changed(self, why: list):
+        self.prompts_changed(why)
+
+    def prompts_changed(self, why: list):
+        """Send every prompt this program sets, as one set: client_midi's /prompts replaces
+        what it had. The Drums page's prompt is left out while drums are released."""
         with self._gate:
-            if not self.send_drums:
-                if not self._drums_prompt_pending:
-                    return
-                body = {DRUM_PROMPT: 0.0}
+            mix = self.conductor.mix
+            weights = dict(mix.prompts)
+            if self.send_drums and self.settings.drum_prompt > 0:
+                w = round(self.settings.drum_prompt * mix.others, 3)
+                weights[DRUM_PROMPT] = round(weights.get(DRUM_PROMPT, 0.0) + w, 3)
+            if self.route == "own":
+                if not weights:
+                    return  # the server keeps its last recipe; it doesn't take an empty one
+                path = "/recipe"
             else:
-                body = self.settings.prompts()
-        self._post_latest("/prompts", body)
+                path = "/prompts"
+                if self._drums_prompt_pending:
+                    weights.setdefault(DRUM_PROMPT, 0.0)
+                elif not weights and not self.send_drums and not self._prompts_sent:
+                    return  # nothing of ours is there: leave the set to another program
+                self._prompts_sent = bool(weights)
+            if self.camera_prompts and self.route == "add" or any(w > 0 for w in weights.values()):
+                # only beside prompts that sound: the server scales the weights to add up
+                # to 1, so on their own these would be the style
+                for text in self.conductor.player.composer.texts():
+                    if not weights.get(text):
+                        weights[text] = READY_WEIGHT
+        self._post_latest(path, weights, why)
+
+    def set_composer(self, composer: Composer):
+        new = set(composer.texts()) - set(self.conductor.player.composer.texts())
+        self.conductor.player.load(composer)
+        if new:
+            self.prompts_changed(["new prompts on the Composer page"])
+        if composer.prompt_route != self.route:
+            self.route = composer.prompt_route
+            if self.route == "own":
+                # its prompts are now in /recipe: take them out of the camera's
+                self._post_latest("/prompts", {}, ["prompts now sent as the whole recipe"])
+                self._prompts_sent = False
+            self.prompts_changed([f"prompt route: {self.route}"])
 
     def set_output(self, harmony: bool | None = None, drums: bool | None = None):
         """Turn sending harmony or drums to the client on or off.
 
         Turning one off asks for a single reset (lane null, its cfg_scales key null,
         and for drums the prompt removed) and then leaves that lane out of later
-        messages. Turning it on sends Atlas's current values again. The page's own
+        messages. Turning it on sends Composer's current values again. The page's own
         state (the grid, the knobs) is kept, so taking control back restores it.
         """
         if harmony is None and drums is None:
@@ -898,7 +1072,7 @@ class SinkEngine:
             if harmony is not None and bool(harmony) != self.send_harmony:
                 changed = True
                 self.send_harmony = bool(harmony)
-                self.dirty = True
+                self.dirty.append("harmony " + ("sent again" if harmony else "released"))
                 if self.send_harmony:
                     self._harmony_reset_pending = False
                     self._harmony_cfg_pending = False
@@ -908,7 +1082,7 @@ class SinkEngine:
             if drums is not None and bool(drums) != self.send_drums:
                 changed = True
                 self.send_drums = bool(drums)
-                self.dirty = True
+                self.dirty.append("drums " + ("sent again" if drums else "released"))
                 post_prompts = True
                 if self.send_drums:
                     self._drums_reset_pending = False
@@ -921,9 +1095,11 @@ class SinkEngine:
             body = self._controls_body() if changed else None
         if not changed or body is None:
             return
-        self._post_latest("/controls", body)
+        why = ["to client: " + ", ".join(f"{name} {'on' if on else 'off'}" for name, on in
+                                         (("harmony", harmony), ("drums", drums)) if on is not None)]
+        self._post_latest("/controls", body, why)
         if post_prompts:
-            self.prompts_changed()
+            self.prompts_changed(why)
         log.info(
             "client output: harmony %s, drums %s",
             "sending" if self.send_harmony else "released",
@@ -945,10 +1121,10 @@ class SinkEngine:
                     self._harmony_cfg_pending = False
                 if "drums" in scales and scales["drums"] is None:
                     self._drums_cfg_pending = False
-            elif path == "/prompts" and not self.send_drums and body.get(DRUM_PROMPT, 1) == 0:
+            elif path in ("/prompts", "/recipe") and not self.send_drums:
                 self._drums_prompt_pending = False
 
-    def _retry_post(self, path: str, body: dict):
+    def _retry_post(self, path: str, body: dict, why: list):
         """Put a failed reset back unless a newer body for that path is already waiting."""
         with self._gate:
             scales = body.get("cfg_scales") or {}
@@ -962,7 +1138,7 @@ class SinkEngine:
             return
         with self.posts_cv:
             if path not in self.posts:
-                self.posts[path] = body
+                self.posts[path] = (body, why)
                 self.posts_cv.notify()
         time.sleep(1.0)
 
@@ -975,17 +1151,26 @@ class SinkEngine:
         with urlopen(req, timeout=1.0) as resp:
             return json.loads(resp.read() or b"{}")
 
+    def _post(self, path: str, body: dict, why: list):
+        """POST to client_midi and write it into the ledger, whether it was taken or not."""
+        try:
+            self._http("POST", path, body)
+        except Exception as e:
+            self.ledger.add(path, body, why, False, str(e))
+            raise
+        self.ledger.add(path, body, why, True)
+
     def _sender(self):
         """Posts patterns (latest wins) and checks client_midi every 2 s; when the
         client comes (back) online, the current timeline is sent again."""
         while self.running:
             try:
-                pattern = self.outbox.get(timeout=2.0)
+                pattern, why = self.outbox.get(timeout=2.0)
             except queue.Empty:
-                pattern = None
+                pattern, why = None, []
             try:
                 if pattern is not None:
-                    self._http("POST", "/pattern", pattern)
+                    self._post("/pattern", pattern, why)
                     self._ack_pattern(pattern)
                     self.last_error = ""
                     continue
@@ -996,40 +1181,49 @@ class SinkEngine:
                 if self.connected and not was:
                     log.info("SuperConductor client connected (%s)", self.remote_model)
                     with self._gate:
-                        self.dirty = True
-                    self.controls_changed()
-                    self.prompts_changed()
+                        self.dirty.append("client connected")
+                    self.controls_changed(["client connected"])
+                    self.prompts_changed(["client connected"])
+                elif was and not self.connected:
+                    self.ledger.lost()
+                rows = self._http("GET", "/input").get("rows") or []
+                camera = any(r.get("source") not in ("composer", "atlas") and (r.get("value") or 0) > 0 for r in rows)
+                if camera != self.camera_prompts:
+                    self.camera_prompts = camera
+                    self.prompts_changed(["camera page " + ("sends" if camera else "stopped sending") + " prompts"])
             except Exception as e:  # client not running, or not connected to its server (503)
                 if self.connected or not self.last_error:
                     log.info("client_midi at %s: %s", self.client_midi, e)
+                if self.connected:
+                    self.ledger.lost()
                 self.connected = False
                 self.last_error = str(e)
                 if pattern is not None:
                     # a release that didn't land has to go again; a new session starts at
-                    # the defaults, and a session that still has Atlas's lane needs the null
+                    # the defaults, and a session that still has Composer's lane needs the null
                     retry = False
                     with self._gate:
                         if self._harmony_reset_pending or self._drums_reset_pending:
-                            self.dirty = True
+                            self.dirty += why
                             retry = True
                     if retry:
                         time.sleep(1.0)
 
     def _controls_sender(self):
         """POSTs the sampling controls to client_midi's /controls (the client relays them
-        to the server as UpdateControls) and drum_prompt to its /prompts; latest wins."""
+        to the server as UpdateControls) and drum_prompt the prompts to its /prompts or /recipe; latest wins."""
         while self.running:
             with self.posts_cv:
                 if not self.posts:
                     self.posts_cv.wait(timeout=1.0)
                 posts, self.posts = self.posts, {}
-            for path, body in posts.items():
+            for path, (body, why) in posts.items():
                 try:
-                    self._http("POST", path, body)
+                    self._post(path, body, why)
                     self._ack_post(path, body)
                 except Exception as e:  # not connected: a pending reset is tried again
                     log.info("client_midi %s: %s", path, e)
-                    self._retry_post(path, body)
+                    self._retry_post(path, body, why)
 
     def _render(self, tokens: list, meta: FrameMeta) -> dict:
         """The timeline the conductor is in, from the frame it just made: one full
@@ -1044,38 +1238,52 @@ class SinkEngine:
                 frames.append((t, m.drum))
             loop = False
         else:
-            length = len(ahead._timeline().chords) * ahead._chord_frames()
-            for _ in range(length - 1):
+            beats = len(ahead._timeline().chords) * self.settings.beats_per_chord
+            per_beat = self.settings.frames_per_beat()
+            if ahead.drum_mode() == "grid":
+                # whole bars of the drum grid too, so the grid doesn't restart mid-bar
+                both = math.lcm(beats, self.settings.drum_grid["bars"] * BAR_BEATS)
+                beats = both if both * per_beat <= self.MAX_LOOP_FRAMES else beats
+            for _ in range(loop_frames(beats, per_beat, self.MAX_LOOP_FRAMES) - 1):
                 t, m = ahead.next_frame()
                 frames.append((t, m.drum))
             loop = True
-        return to_pattern(frames, loop, self.settings, f"atlas {meta.role} #{self.conductor.entries}")
+        return to_pattern(frames, loop, self.settings, f"composer {meta.role} #{self.conductor.entries}")
 
-    def _enqueue(self, pattern: dict):
+    def _enqueue(self, pattern: dict, why: list):
         try:
-            self.outbox.get_nowait()  # drop an unsent older pattern
+            _, unsent = self.outbox.get_nowait()  # drop an unsent older pattern, keep its reasons
+            why = unsent + why
         except queue.Empty:
             pass
-        self.outbox.put(pattern)
+        self.outbox.put((pattern, why))
 
     def run(self):
         """The conductor clock: one frame every 40 ms of wall time."""
         period = 1.0 / FRAME_RATE
         next_t = time.perf_counter()
-        entries = -1
+        self.settings_changed(["engine started"])
         while self.running:
             tokens, meta = self.conductor.next_frame()
+            changes = self.conductor.take_changes()
+            if "controls" in changes:
+                self.controls_changed(changes["controls"])
+            self._prompts_why += changes.get("prompts", [])
+            if self._prompts_why and time.monotonic() - self._prompts_at >= self.PROMPTS_EVERY_S:
+                self._prompts_at = time.monotonic()
+                why, self._prompts_why = self._prompts_why, []
+                self.prompts_changed(why)
             with self._gate:
-                changed = self.conductor.entries != entries or self.dirty
+                why = self.dirty + changes.get("pattern", [])
+                changed = bool(why)
                 if changed:
-                    entries = self.conductor.entries
-                    self.dirty = False
+                    self.dirty = []
                     send_h, send_d = self.send_harmony, self.send_drums
                     reset_h, reset_d = self._harmony_reset_pending, self._drums_reset_pending
             if changed:
                 pattern = gate_pattern(self._render(tokens, meta), send_h, send_d, reset_h, reset_d)
                 if pattern is not None:
-                    self._enqueue(pattern)
+                    self._enqueue(pattern, why)
             self.history.append((time.time(), meta))
             if self._pin_wanted:
                 self._maybe_pin()
@@ -1125,6 +1333,7 @@ class SinkEngine:
             "latency_ms": 0.0,
             "buffer_ms": round(self.lead_s * 1000),
             "settings": self.settings.__dict__,
+            "composer": self.conductor.player.view(),
             "playing": None
             if m is None
             else {
@@ -1189,7 +1398,7 @@ class SinkEngine:
                 state["target_bpm"] = folded
                 if abs(folded - bpm) >= self.SYNC_BPM_DEADBAND:
                     self.settings.bpm = folded
-                    self.settings_changed()
+                    self.settings_changed([f"tempo sync: {folded:g} bpm"])
                     state["applied_at"] = time.time()
                     log.info("tempo sync: %.1f -> %.1f bpm (server hears %.1f)", bpm, folded, heard)
             # 2 + 3. beat phase and beat one
@@ -1296,6 +1505,9 @@ def make_handler(engine: Engine):
         def do_GET(self):
             if self.path.startswith("/status"):
                 self._send(200, engine.status())
+            elif self.path.startswith("/sent"):
+                after = parse_qs(urlparse(self.path).query).get("after", ["0"])[0]
+                self._send(200, engine.ledger.since(int(after) if after.isdigit() else 0))
             else:
                 self._send(404, {"ok": False, "error": "not found"})
 
@@ -1305,6 +1517,17 @@ def make_handler(engine: Engine):
                 body = json.loads(self.rfile.read(length) or b"{}")
                 if self.path == "/timeline":
                     engine.conductor.set_timeline(parse_timeline(body))
+                elif self.path == "/event":
+                    heard = engine.conductor.player.event(str(body.get("name", "")))
+                    log.info("event %s: %s", heard.name, "; ".join(heard.did) or "no cue listens for it")
+                    self._send(200, {"ok": True, "event": heard.name, "did": heard.did})
+                    return
+                elif self.path == "/cue":
+                    player, cue_id = engine.conductor.player, str(body.get("id", ""))
+                    heard = player.start(cue_id) if body.get("play", True) else player.stop(cue_id)
+                    log.info("cue: %s", "; ".join(heard.did))
+                elif self.path == "/composer":
+                    engine.set_composer(Composer.model_validate(body))
                 elif self.path == "/pause":
                     engine.paused = bool(body.get("paused", True))
                 elif self.path == "/mix":
@@ -1355,10 +1578,10 @@ def make_handler(engine: Engine):
                         s.top_k = int(body["top_k"])
                     s.cfg_scales = scales
                     if {"temperature", "top_k", "cfg_scales"} & body.keys():
-                        engine.controls_changed()
+                        engine.controls_changed(["controls row"])
                     if "drum_prompt" in body:
                         s.drum_prompt = round(float(body["drum_prompt"]), 3)
-                        engine.prompts_changed()
+                        engine.drum_prompt_changed(["Drums page: prompt weight"])
                     if "synth" in body:
                         if not isinstance(engine, Engine):
                             raise ValueError("the built-in synth is for local mode (make run-local)")
@@ -1379,7 +1602,8 @@ def make_handler(engine: Engine):
                         s.drum_grid = drum_grid({**s.drum_grid, "mode": "free" if body["drums"] == "auto" else "silent"})
                     if "drum_grid" in body:
                         s.drum_grid = drum_grid(body["drum_grid"])
-                    engine.settings_changed()
+                    names = {"bpm": "tempo", "beats_per_chord": "chord length", "drum_grid": "drum grid"}
+                    engine.settings_changed(["changed: " + ", ".join(names.get(k, k) for k in body)])
                 else:
                     self._send(404, {"ok": False, "error": "not found"})
                     return
@@ -1413,8 +1637,6 @@ def main():
 
     preset = None
     if args.preset:
-        from pathlib import Path
-
         path = Path(args.preset)
         if not path.exists():
             path = Path(__file__).parent / "presets" / f"{args.preset}.json"

@@ -18,7 +18,7 @@ def check(name, ok):
 def main():
     notes = {"loop": True, "steps": [{"frames": 4, "default": 0, "pitches": {}}]}
     drums = {"loop": True, "steps": [{"frames": 4, "first": 1, "rest": 0}]}
-    pattern = {"id": "atlas idle #3", "notes": notes, "drums": drums}
+    pattern = {"id": "composer idle #3", "notes": notes, "drums": drums}
     passed = True
 
     both = gate_pattern(pattern, True, True, False, False)
@@ -28,7 +28,7 @@ def main():
     passed &= check(
         "releasing harmony nulls notes and keeps drums",
         releasing is not None and releasing["notes"] is None and releasing["drums"] == drums
-        and releasing["id"] == "atlas release harmony",
+        and releasing["id"] == "composer release harmony",
     )
 
     after = gate_pattern(pattern, False, True, False, False)
@@ -44,13 +44,13 @@ def main():
     passed &= check(
         "releasing both with no timeline still sends the nulls",
         reset_both is not None and reset_both["notes"] is None and reset_both["drums"] is None
-        and reset_both["id"] == "atlas release harmony+drums",
+        and reset_both["id"] == "composer release harmony+drums",
     )
 
     settings = Settings()
     settings.cfg_scales = {"musiccoca": 3.0, "notes": 5.0, "drums": 4.0}
     settings.temperature = 1.1
-    reset_notes = controls_body(settings, False, True, reset_harmony=True)
+    reset_notes = controls_body(settings.controls(), False, True, reset_harmony=True)
     passed &= check(
         "releasing harmony nulls cfg_scales.notes only",
         reset_notes["cfg_scales"]["notes"] is None
@@ -59,7 +59,7 @@ def main():
         and reset_notes["temperature"] == 1.1,
     )
 
-    quiet = controls_body(settings, False, False)
+    quiet = controls_body(settings.controls(), False, False)
     passed &= check(
         "a released lane's cfg key is omitted afterwards",
         "notes" not in quiet["cfg_scales"] and "drums" not in quiet["cfg_scales"]

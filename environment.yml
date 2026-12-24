@@ -1,4 +1,4 @@
-name: sc_env_atlas
+name: sc_env_composer
 channels:
   - conda-forge
   - defaults

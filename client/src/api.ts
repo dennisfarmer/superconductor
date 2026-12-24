@@ -12,9 +12,10 @@ export type StepView = S["StepView"];
 export type SavedView = S["SavedView"];
 export type AltView = S["AltView"];
 export type LeadView = S["LeadView"];
-export type MarkView = S["MarkView"];
-export type LayerView = S["LayerView"];
 export type OptionResult = S["OptionResult"];
+export type Composer = S["Composer"];
+export type Cue = S["Cue"];
+export type Prompt = S["Prompt"];
 export type PathStory = S["PathStory"];
 
 type Name = { [K in keyof paths]: K extends `/function/${infer N}` ? N : never }[keyof paths];
@@ -46,6 +47,8 @@ export async function call<N extends Name>(name: N, args?: Args<N>): Promise<Res
 
 export const getState = () => call("get_state");
 export const setExtended = (on: boolean) => call("set_extended", { on });
+export const getComposer = () => call("get_composer");
+export const setComposer = (composer: Composer) => call("set_composer", { composer });
 export const setKey = (tonic: string, mode: string) => call("set_key", { tonic, mode });
 export const setTempo = (bpm: number, beats_per_chord: number) => call("set_tempo", { bpm, beats_per_chord });
 export const setTexture = (texture: string) => call("set_texture", { texture });
@@ -53,7 +56,6 @@ export const setDrums = (grid: string) => call("set_drums", { grid });
 export const setLlm = (enabled: boolean) => call("set_llm", { enabled });
 export const setSynth = (on: boolean) => call("set_synth", { on });
 export const setStyleLayers = (texts: string[], weights: number[]) => call("set_style_layers", { texts, weights });
-export const refreshOptions = () => call("refresh_options");
 export const explore = () => call("explore");
 export const addPath = (search_id: number, node_id: number, whole: boolean) => call("add_path", { search_id, node_id, whole });
 export const undo = () => call("undo");

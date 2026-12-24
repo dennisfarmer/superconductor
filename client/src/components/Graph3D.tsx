@@ -1,4 +1,4 @@
-// The graph view: every progression - the current one with both beam-search
+// The graph view: every progression - the current one with both chord
 // trees, and every saved one - in one 3D space.
 //
 //     lead-ins ← could precede ← [step 1 … step n] → options → lookahead
@@ -14,7 +14,7 @@
 // hear it in place, click to swap it in). Click a chord of the progression to take it
 // out again. Every edge has a dot coloured by its worst voice-leading rule: click it
 // for the voice-leading diagram. Type chords into each column's dashed slot (ⓧ
-// removes them; a mini walker grows on from each). Click any chord of a saved
+// removes them; plans go on from each). Click any chord of a saved
 // progression to play it; click again to go back.
 // Text faces the camera from either side: chord labels are on both faces of every
 // block, and floating text turns round when the camera goes behind it.
@@ -78,7 +78,7 @@ const FILL = "#18223c";
 const FILL_HOT = "#22305a";
 const FILL_SOUNDING = "#2a3d78";
 
-// the page's font stacks and text colours (atlas.css)
+// the page's font stacks and text colours (composer.css)
 const SERIF = '"Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif';
 const SANS = 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif';
 const MONO = 'ui-monospace, "SF Mono", Menlo, monospace';
@@ -95,8 +95,8 @@ type Handler = ((e: ThreeEvent<MouseEvent>) => void) | undefined;
 /** A chord label as a texture, laid out like the 2D map's box text, cached by content.
  * `alt` is the chord's other Roman numeral (VI for V/ii): drawn under the numeral,
  * so both names are on the box. */
-function chord_texture(rn: string, symbol: string, cadence: string, ink: string, w: number, h: number, alt = ""): Texture {
-  const k = rn + "|" + alt + "|" + symbol + "|" + cadence + "|" + ink + "|" + String(w) + "x" + String(h);
+function chord_texture(rn: string, symbol: string, cadence: string, ink: string, w: number, h: number, alt = "", share = ""): Texture {
+  const k = share + "|" + rn + "|" + alt + "|" + symbol + "|" + cadence + "|" + ink + "|" + String(w) + "x" + String(h);
   if (k in _TEX) return _TEX[k];
   const c = document.createElement("canvas");
   c.width = w * TEX_SCALE;
@@ -121,6 +121,12 @@ function chord_texture(rn: string, symbol: string, cadence: string, ink: string,
     g.fillStyle = MUTED;
     g.font = "10.5px " + SANS;
     g.fillText(short(symbol), w - (small && cadence ? 38 : 8), small ? 13 : 29);
+  }
+  if (share && !cadence && !small) {
+    // top right, where a cadence would be
+    g.fillStyle = MUTED;
+    g.font = "10.5px " + SANS;
+    g.fillText(share, w - 8, 13);
   }
   if (cadence) {
     g.fillStyle = WARN;
@@ -234,6 +240,11 @@ function merge_by_function(ordered: ChordView[], extra: ChordView[]): ChordView[
     out.splice(at, 0, r);
   }
   return out;
+}
+
+/** The chord's share of what comes there, for its box. */
+function share_of(n: ChordView): string {
+  return n.out_of === 0 ? "" : n.chance >= 0.01 ? String(Math.round(n.chance * 100)) + "%" : "<1%";
 }
 
 function short(symbol: string): string {
@@ -413,7 +424,7 @@ export function Graph3D(props: Graph3DProps) {
   }
 
   /** 3D curve from the right side of the box at (xl, yl) to the left side of the box
-   * at (xr, yr), on plane z. kind: hot | dest | typed | grown | past | dim | plain. */
+   * at (xr, yr), on plane z. kind: hot | typed | grown | past | dim | plain. */
   function curve(key: string, xl: number, yl: number, xr: number, yr: number, z: number, color: string, kind: string) {
     const x1 = wx(xl + NODE_W);
     const y1 = wy(yl + NODE_H / 2);
@@ -422,7 +433,7 @@ export function Graph3D(props: Graph3DProps) {
     const mx = (x1 + x2) / 2;
     const width = kind.includes("hot") ? 2.6 : 1.4;
     const opacity = kind.includes("hot") ? 1.0 : kind.includes("dim") ? 0.08 : kind.includes("past") ? 0.18 : 0.55;
-    const dashed = kind.includes("dest") || kind.includes("typed") || kind.includes("grown");
+    const dashed = kind.includes("typed") || kind.includes("grown");
     return (
       <CubicBezierLine
         key={key}
@@ -569,7 +580,7 @@ export function Graph3D(props: Graph3DProps) {
     const y = ypos[n.id];
     const is_hot = ids.some((i) => hot.includes(i));
     const fill = ids.includes(soundingId) ? FILL_SOUNDING : is_hot ? FILL_HOT : FILL;
-    const label = chord_texture(n.rn, n.symbol, n.cadence, INK, NODE_W, NODE_H, n.alt_rn);
+    const label = chord_texture(n.rn, n.symbol, n.cadence, INK, NODE_W, NODE_H, n.alt_rn, share_of(n));
     return (
       <group key={"n" + String(n.id)}>
         {box(
@@ -802,8 +813,8 @@ export function Graph3D(props: Graph3DProps) {
 
         {range(1, depth + 1).map((L) => (
           <group key={"cols" + String(L)}>
-            {tag("cb" + String(L), x_back(L) + NODE_W / 2, lo - 18, 0.0, L === 1 ? "could precede" : "lead-in " + String(L), "col")}
-            {tag("cf" + String(L), x_fwd(L) + NODE_W / 2, lo - 18, 0.0, L === 1 ? "options" : "lookahead " + String(L), "col")}
+            {tag("cb" + String(L), x_back(L) + NODE_W / 2, lo - 18, 0.0, L === 1 ? "just before" : String(L) + " before", "col")}
+            {tag("cf" + String(L), x_fwd(L) + NODE_W / 2, lo - 18, 0.0, L === 1 ? "next" : String(L) + " ahead", "col")}
           </group>
         ))}
 
@@ -887,18 +898,18 @@ export function Graph3D(props: Graph3DProps) {
 
         {tree_nodes
           .filter((n) => n.parent in ypos)
-          .map((n) => tree_edge("e" + String(n.id), n, ypos[n.id], (hot.includes(n.id) ? "hot" : "plain") + (n.status === "dest" ? " dest" : "")))}
+          .map((n) => tree_edge("e" + String(n.id), n, ypos[n.id], hot.includes(n.id) ? "hot" : "plain"))}
 
         {typed
           .filter((t) => t.parent in ypos && t.id in ypos)
-          .map((t) => tree_edge("et" + String(t.id), t, ypos[t.id], (t.status === "custom" ? "typed" : "grown") + (hot.includes(t.id) ? " hot" : "")))}
+          .map((t) => tree_edge("et" + String(t.id), t, ypos[t.id], (t.status === "typed" ? "typed" : "grown") + (hot.includes(t.id) ? " hot" : "")))}
 
         {tree_nodes.map((n) => node_g(kept_rep(n), kept_ids(n), "kept"))}
         {group_keys.map((k) =>
             node_g(
               rep_of[k],
               group_of[k].map((v) => v.id),
-              group_of[k].some((v) => v.status === "custom") ? "typed" : "grown"
+              group_of[k].some((v) => v.status === "typed") ? "typed" : "grown"
             )
           )}
         {range(0, steps.length).map((i) =>

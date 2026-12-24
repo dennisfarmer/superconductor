@@ -1,5 +1,5 @@
 // The voice-leading diagram for one edge of the progression: the chord before and
-// the chord after on a grand staff, as the walkers voiced them (soprano and alto on
+// the chord after on a grand staff, as they are voiced (soprano and alto on
 // the treble staff, tenor and bass on the bass staff), with an arrow for every voice
 // a rule bears on. Hovering an arrow shows the rule below the staff; hovering a note
 // head shows its name and scale degree there, so a head's line or space is easy to read

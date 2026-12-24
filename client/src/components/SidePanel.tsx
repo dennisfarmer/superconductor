@@ -7,8 +7,9 @@ import type { MouseEvent, ReactNode } from "react";
 
 // [id, label, icon, description]
 const TABS: string[][] = [
-  ["inspect", "Inspect", "◎", "The chord you are hovering or have pinned: its path, voicing, costs and rules"],
+  ["inspect", "Inspect", "◎", "The chord you are hovering or have pinned: its path, how usual it is, its notes and voice leading"],
   ["sound", "Sound", "♫", "The sound Magenta plays: a blend of text prompts"],
+  ["client", "To client", "⇥", "What the SuperConductor client is sent, and why"],
   ["rules", "Rules", "§", "The harmony and voice-leading rules, with the function flow chart"],
   ["typing", "Typing", "⌨", "How to type chords and Roman numerals"],
 ];

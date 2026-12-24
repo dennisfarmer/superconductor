@@ -1,4 +1,4 @@
-# SuperConductor Atlas: start/stop the audio engine and the app (FastAPI server in
+# SuperConductor Composer: start/stop the audio engine and the app (FastAPI server in
 # server/, React client in client/, built into client/dist when its sources change).
 #
 # SuperConductor (the default): the engine is a sink. It sends the notes and drums to
@@ -7,7 +7,7 @@
 #
 #   make run           engine + app in the foreground (Ctrl-C stops both)
 #   make start         engine + app in the background, wait until both are up
-#   make atlas         same as make start (`make atlas` in ../superconductor_client)
+#   make composer         same as make start (`make composer` in ../superconductor_client)
 #
 # Standalone: the engine runs Magenta RT 2 itself and plays through this machine's
 # speakers. No SuperConductor client needed.
@@ -27,8 +27,8 @@
 #
 #   make dev
 
-ENV_PREFIX ?= $(shell conda info --base 2>/dev/null)/envs/sc_env_atlas
-# macOS: the conda env sc_env_atlas. lh2300: .venv from requirements_lighthouse.txt.
+ENV_PREFIX ?= $(shell conda info --base 2>/dev/null)/envs/sc_env_composer
+# macOS: the conda env sc_env_composer. lh2300: .venv from requirements_lighthouse.txt.
 # `make start` calls ensure-setup, which stops after a few file tests when
 # .cache/setup-stamp still matches.
 ifeq ($(shell uname -s),Darwin)
@@ -56,9 +56,9 @@ SC_SERVER  ?= http://localhost:9000
 SC_ENGINE    := audio_engine/engine.py --sink superconductor --client-midi $(CLIENT_MIDI) --sc-server $(SC_SERVER) --preset $(PRESET) --port $(ENGINE_PORT)
 LOCAL_ENGINE := audio_engine/engine.py --preset $(PRESET) --port $(ENGINE_PORT)
 
-.PHONY: run start atlas check-client run-local start-local stop restart status logs app client-build dev setup setup-stamp ensure-setup
+.PHONY: run start composer check-client run-local start-local stop restart status logs app client-build dev setup setup-stamp ensure-setup
 
-# Laptop: sc_env_atlas, created if it is missing. lh2300: .venv and
+# Laptop: sc_env_composer, created if it is missing. lh2300: .venv and
 # requirements_lighthouse.txt (the sink; no MLX). `make start` calls ensure-setup.
 # `make setup` itself still runs the installer.
 SETUP_STAMP := $(CURDIR)/.cache/setup-stamp
@@ -74,7 +74,7 @@ endif
 setup:
 ifeq ($(shell uname -s),Darwin)
 	@if [ -x "$(SETUP_PY)" ]; then \
-		conda env update -n sc_env_atlas -f environment.yml --prune; \
+		conda env update -n sc_env_composer -f environment.yml --prune; \
 	else \
 		bash setup_env.sh; \
 	fi
@@ -140,7 +140,7 @@ endef
 # Printed once the page answers, the same way the other services announce their panel.
 # $(1) is what the engine is (sink or local Magenta).
 define STARTED
-	@echo "Atlas at http://127.0.0.1:$(PORT)  ($(1) on http://127.0.0.1:$(ENGINE_PORT); stop with: make stop)"
+	@echo "SuperConductor Composer at http://127.0.0.1:$(PORT)  ($(1) on http://127.0.0.1:$(ENGINE_PORT); stop with: make stop)"
 endef
 
 
@@ -159,7 +159,7 @@ start: ensure-setup check-client
 
 # Same as start. ../superconductor_client/Makefile calls this the way it calls
 # `make server`, `make playback`, and the other sibling targets.
-atlas: start
+composer: start
 
 # A warning, not a failure: the engine connects once the client is up.
 check-client:
@@ -208,7 +208,7 @@ stop:
 	fi
 	@$(STOP_ENGINE)
 	@rm -f $(RUN)/app.pid
-	@echo "SuperConductor Atlas stopped"
+	@echo "SuperConductor Composer stopped"
 
 restart: stop start
 
@@ -230,7 +230,7 @@ dev: ensure-setup check-client
 	$(PY) $(SC_ENGINE) > $(LOGS)/engine.log 2>&1 & \
 	$(PY) -m uvicorn server.app:app --reload --reload-dir server --port "$(DEV_API_PORT)" > $(LOGS)/app.log 2>&1 & A=$$!; \
 	echo "engine log: $(LOGS)/engine.log, API log: $(LOGS)/app.log"; \
-	echo "Atlas at http://127.0.0.1:$(PORT)"; \
+	echo "SuperConductor Composer at http://127.0.0.1:$(PORT)"; \
 	npm --prefix client run dev
 
 status:

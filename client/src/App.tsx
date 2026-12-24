@@ -1,4 +1,4 @@
-// SuperConductor Atlas - client shell. Owns all page state; sections are stateless.
+// SuperConductor Composer - client shell. Owns all page state; sections are stateless.
 // The handlers are defined inside App, so each render's handlers see that render's
 // state (the status poll keeps the first render's, so it reads only module state).
 
@@ -13,6 +13,8 @@ import { beat_sync } from "./components/BeatLights";
 import { DrumsPage } from "./components/DrumGrid";
 import { Graph3D } from "./components/Graph3D";
 import { Header } from "./components/Header";
+import { ClientMonitor } from "./components/ClientMonitor";
+import { ComposerPage } from "./components/ComposerPage";
 import { ControlsBar } from "./components/ControlsBar";
 import { Inspector } from "./components/Inspector";
 import { Progression } from "./components/Progression";
@@ -100,7 +102,7 @@ export function App() {
   const [playing_idx, setPlayingIdx] = useState(-1);
   // the 3D view: every saved progression behind the current one, or only the current one
   const [show_all, setShowAll] = useState(false);
-  // chords typed into the map's columns skip the walkers' rules
+  // chords typed into the map's columns are added wherever they are typed
   const [force_add, setForceAdd] = useState(false);
   const [show_legend, setShowLegend] = useState(true);
   // the side panel: open tab, collapsed or not, tabs hidden from its bar
@@ -126,7 +128,7 @@ export function App() {
   const [stopped, setStopped] = useState(false);
   // the alternative of a kept chord under the mouse: [step index, alternative index]
   const [alt_hover, setAltHover] = useState<number[]>([]);
-  // the page under the top bar: "harmony" or "drums" (/#drums)
+  // the page under the top bar: "composer", "harmony", "drums" or "bpm" (appLogic page_of)
   const [page, setPage] = useState(page_of(window.location.hash));
   // the engine's last /status (the BPM page reads it)
   const [engine_status, setEngineStatus] = useState<any>(null);
@@ -186,16 +188,15 @@ export function App() {
       setError("could not load session: " + String(e));
       return;
     }
-    await send_walkers();
+    await find_chords();
   }
 
-  /** The walkers' search around the progression as it is now (the server reuses any
-   * search it has already run, so this is quick) and the options beside each kept chord. */
-  async function send_walkers() {
+  /** The chord map around the progression as it is now: what can follow the last chord and
+   * what can lead to the first (server/harmony). */
+  async function find_chords() {
     setWalking(true);
     setError("");
     try {
-      setSession(await api.refreshOptions());
       const res = await api.explore();
       _search_id = res.search_id;
       setSearch(res);
@@ -204,7 +205,7 @@ export function App() {
       setTyped([]);
       setStory(null);
     } catch (e) {
-      setError("walkers failed: " + String(e));
+      setError("could not work out the next chords: " + String(e));
     }
     setWalking(false);
   }
@@ -239,7 +240,7 @@ export function App() {
         }
       } else {
         setScUrl("");
-        setEngineInfo(data.settings && data.settings.synth ? "built-in synth" : String(data.model) + " · " + (ms ? String(ms) + " ms/frame" : "warming up"));
+        setEngineInfo(data.settings && data.settings.synth ? "Built-in synth · Magenta off" : String(data.model) + " · " + (ms ? String(ms) + " ms/frame" : "warming up"));
       }
       setEngineStyle(String(data.style));
       setPaused(Boolean(data.paused));
@@ -348,7 +349,7 @@ export function App() {
     setError(res.notice);
     if (res.notice) return;
     setNotice(res.info);
-    // the typed chord and the mini walker's finds after it
+    // the typed chord and the plans on from it
     setTyped([...typed, ...res.nodes]);
   }
 
@@ -377,7 +378,7 @@ export function App() {
   async function do_keep(node_id: number, whole: boolean) {
     if (node_id <= 0 || node_id === BACK_BASE || _search_id < 0) return;
     setSession(await api.addPath(_search_id, node_id, whole));
-    await send_walkers();
+    await find_chords();
   }
 
   /** Take the chord at step `index` out of the progression (clicked on the graph). */
@@ -386,7 +387,7 @@ export function App() {
     const s = await api.dropStep(index);
     setSession(s);
     setNotice(s.notice);
-    await send_walkers();
+    await find_chords();
   }
 
   /** Type a chord in place of the kept chord at step `index` (after the first). */
@@ -395,13 +396,13 @@ export function App() {
     setSession(s);
     setNotice(s.notice);
     if (s.notice) return;
-    await send_walkers();
+    await find_chords();
   }
 
-  /** Switch the added-note chords (add9, add11, 6) in or out of the walkers' vocabulary. */
+  /** Let the added-note chords (add9, add11, 6) be suggested, or not. */
   async function do_set_extended(on: boolean) {
     setSession(await api.setExtended(on));
-    await send_walkers();
+    await find_chords();
   }
 
   /** Remove a typed chord from the progression (an opening chord typed in place of
@@ -410,7 +411,7 @@ export function App() {
     const s = await api.removeStep(index);
     setSession(s);
     setNotice(s.notice);
-    await send_walkers();
+    await find_chords();
   }
 
   /** Swap the kept chord at step `index` for one of its alternatives. */
@@ -419,17 +420,17 @@ export function App() {
     const s = await api.swapStep(index, cid);
     setSession(s);
     setNotice(s.notice);
-    await send_walkers();
+    await find_chords();
   }
 
   async function do_undo() {
     setSession(await api.undo());
-    await send_walkers();
+    await find_chords();
   }
 
   async function do_clear() {
     setSession(await api.clearProgression());
-    await send_walkers();
+    await find_chords();
   }
 
   /** Play the progression once from the top (its last 16 chords), then back to the loop. */
@@ -445,7 +446,7 @@ export function App() {
     // a spelling the mode lacks (D♭ minor, D♯ major) becomes its enharmonic twin
     const t = tonics.includes(tonic) ? tonic : (tonics.find((x) => tonic_pc(x) === tonic_pc(tonic)) ?? tonics[0]);
     setSession(await api.setKey(t, mode));
-    await send_walkers();
+    await find_chords();
   }
 
   async function change_tempo(bpm: number, beats: number) {
@@ -530,7 +531,7 @@ export function App() {
     setSession(s);
     setNotice(s.notice);
     if (s.notice) return;
-    await send_walkers();
+    await find_chords();
   }
 
   /** Relaunch the audio engine process; poll_engine re-syncs it once it is back. */
@@ -597,7 +598,7 @@ export function App() {
   async function do_commit_progression(name: string) {
     setSession(await api.commitProgression(name));
     setViewing(-1);
-    await send_walkers();
+    await find_chords();
   }
 
   async function do_rename_saved(index: number, name: string) {
@@ -616,7 +617,7 @@ export function App() {
     if (viewing < 0) return;
     setSession(await api.resumeSaved(viewing));
     setViewing(-1);
-    await send_walkers();
+    await find_chords();
   }
 
   /** Output level, straight to the engine (applied at the speaker, so it is immediate). */
@@ -642,7 +643,7 @@ export function App() {
   }
 
   /** Release or take back harmony or drums on the SuperConductor client (engine POST /output).
-   * Releasing sends one reset to the model defaults, then Atlas stops sending that part. */
+   * Releasing sends one reset to the model defaults, then Composer stops sending that part. */
   async function set_output(body: { harmony?: boolean; drums?: boolean }) {
     if (!_engine_url) return;
     setOutputHold((prev) => {
@@ -692,9 +693,9 @@ export function App() {
 
   if (stopped) {
     return (
-      <div className="atlas loading">
+      <div className="composer loading">
         <div className="stopped">
-          <h1>SuperConductor Atlas has stopped</h1>
+          <h1>SuperConductor Composer has stopped</h1>
           <p>The audio engine and the app server shut down cleanly. Your session is saved.</p>
           <p className="hint">
             To start again, run <code>make</code> in the project folder, then reload this page.
@@ -705,8 +706,8 @@ export function App() {
   }
   if (session == null) {
     return (
-      <div className="atlas loading">
-        <p className="empty">Loading the atlas…</p>
+      <div className="composer loading">
+        <p className="empty">Loading…</p>
       </div>
     );
   }
@@ -841,6 +842,8 @@ export function App() {
         onReset={mix_reset}
       />
     );
+  } else if (side_tab === "client") {
+    side_body = <ClientMonitor engineUrl={session.engine_url} engineOk={engine_ok} status={engine_status} camera={sc_input} />;
   } else if (side_tab === "rules") {
     side_body = <Rules mode={session.mode} />;
   } else if (side_tab === "typing") {
@@ -864,7 +867,7 @@ export function App() {
     );
   }
 
-  // what Atlas is sending to the SuperConductor client (both on until a switch says otherwise)
+  // what Composer is sending to the SuperConductor client (both on until a switch says otherwise)
   const from_output = engine_status && engine_status.output ? engine_status.output : { harmony: true, drums: true };
   const output = {
     harmony:
@@ -902,7 +905,7 @@ export function App() {
         onTexture={change_texture}
         onLlm={toggle_llm}
         onSynth={set_synth}
-        onSend={send_walkers}
+        onSend={find_chords}
       />
       <ControlsBar
         settings={engine_ok && engine_status ? engine_status.settings : null}
@@ -914,10 +917,18 @@ export function App() {
     </div>
   );
 
+  if (page === "composer") {
+    return (
+      <div className="composer drums-view">
+        {header}
+        <ComposerPage engineUrl={session.engine_url} engineOk={engine_ok} status={engine_status} camera={sc_input} />
+      </div>
+    );
+  }
   // the Drums page keeps the top bar; the timeline above still plays underneath
   if (page === "drums") {
     return (
-      <div className="atlas drums-view">
+      <div className="composer drums-view">
         {header}
         <DrumsPage
           settings={engine_ok && engine_status ? engine_status.settings : null}
@@ -932,7 +943,7 @@ export function App() {
   }
   if (page === "bpm") {
     return (
-      <div className="atlas drums-view">
+      <div className="composer drums-view">
         {header}
         <TempoPage status={engine_status} bpm={session.bpm} onSync={set_sync} />
       </div>
@@ -940,7 +951,7 @@ export function App() {
   }
 
   return (
-    <div className={"atlas" + (side_open ? "" : " side-closed")} style={{ "--side-w": String(side_w) + "px" } as CSSProperties}>
+    <div className={"composer" + (side_open ? "" : " side-closed")} style={{ "--side-w": String(side_w) + "px" } as CSSProperties}>
       {header}
       <main className="stage">
         {search != null ? (
@@ -975,20 +986,20 @@ export function App() {
             />
           </ErrorBoundary>
         ) : (
-          <p className="empty stage-msg">Sending walkers…</p>
+          <p className="empty stage-msg">Finding what comes next…</p>
         )}
         <div className="stage-top">
           <div className="stage-status">
             <b>Graph view</b>
             {sink && !output.harmony && (
-              <span title="Harmony was reset on the client and Atlas is not sending chords. Turn harmony back on under to client.">
+              <span title="Harmony was reset on the client and Composer is not sending chords. Turn harmony back on under to client.">
                 harmony released from the client
               </span>
             )}
             <span>
-              {"searching before " +
+              {"what leads to " +
                 steps[0].rn +
-                " and after " +
+                ", and what follows " +
                 steps[last_idx].rn +
                 (session.saved.length > 0 ? " · " + String(session.saved.length) + " saved behind" : "")}
             </span>
@@ -1000,14 +1011,14 @@ export function App() {
           </label>
           <label
             className="stage-toggle"
-            title="Chords typed into the graph's columns are added even where the walkers' rules forbid the move (they still need a playable voicing)"
+            title="A chord typed into the graph's columns normally joins only the chords it is known to go with. With this on it joins all of them (it still needs a playable voicing)"
           >
             <input type="checkbox" checked={force_add} onChange={() => setForceAdd(!force_add)} />
             force-add typed chords
           </label>
           <label
             className="stage-toggle"
-            title="Let the walkers use added-note chords: add9, add11 and 6 on the diatonic triads (where the added tone is in the scale). Typing also reads C6 as an added-sixth chord; add13 can always be typed."
+            title="Also suggest added-note chords: add9, add11 and 6 on the diatonic triads (where the added tone is in the scale). The corpus has none, so each is taken to stand in for its plain triad 15% of the time. Typing also reads C6 as an added-sixth chord; add13 can always be typed."
           >
             <input type="checkbox" checked={session.extended} onChange={() => do_set_extended(!session.extended)} />
             add9 / add11 / 6 chords
@@ -1041,7 +1052,7 @@ export function App() {
           <span>
             <i style={{ background: "var(--f-NEAP)" }}></i>Neapolitan
           </span>
-          <span className="legend-note">dashed edge: cadence beyond the beam · dashed box: typed by you</span>
+          <span className="legend-note">yellow tag: the phrase can close here · % : how often it comes next in the corpus · dashed box: typed by you</span>
         </div>
       </main>
       <SidePanel tab={side_tab} open={side_open} hidden={side_hidden} onTab={open_tab} onOpen={set_side_open} onHidden={set_side_hidden} onResize={set_side_w}>

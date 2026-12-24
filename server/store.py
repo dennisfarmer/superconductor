@@ -1,4 +1,5 @@
-"""Session persistence: the session as JSON at $ATLAS_DATA/session.json (default data/).
+"""What is kept between runs, as JSON in $COMPOSER_DATA (default data/): the session
+(session.json) and the prompts and cues (composer.json, composer/model.py).
 
 Written through a temp file and a rename, so a crash can't leave it half-written.
 Loading ignores keys the dataclasses don't have and lets missing ones take their
@@ -14,11 +15,33 @@ import tempfile
 from pathlib import Path
 from typing import Any, TypeVar, get_args, get_origin, get_type_hints
 
+from composer.model import Composer, loads, starter
+
 T = TypeVar("T")
 
 
 def path() -> Path:
-    return Path(os.environ.get("ATLAS_DATA", "data")) / "session.json"
+    return Path(os.environ.get("COMPOSER_DATA", "data")) / "session.json"
+
+
+def composer_path() -> Path:
+    return path().parent / "composer.json"
+
+
+def load_composer() -> Composer:
+    """data/composer.json, read on each call so that hand edits count; without a file,
+    the starter. Raises ValueError if the file can't be used (it is left as it is)."""
+    p = composer_path()
+    if not p.exists():
+        return starter()
+    try:
+        return loads(p.read_text(encoding="utf-8"))
+    except ValueError as e:
+        raise ValueError(f"{p} can't be read, so it was left alone: {e}") from e
+
+
+def save_composer(c: Composer) -> None:
+    write_json(composer_path(), c.model_dump(mode="json"))
 
 
 def _decode(tp: Any, v: Any) -> Any:
@@ -50,12 +73,15 @@ def load(cls: type[T]) -> T:
 
 
 def save(obj: Any) -> None:
-    p = path()
+    write_json(path(), dataclasses.asdict(obj))
+
+
+def write_json(p: Path, data: Any) -> None:
     p.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=p.parent, prefix=".session.", suffix=".tmp")
+    fd, tmp = tempfile.mkstemp(dir=p.parent, prefix=f".{p.stem}.", suffix=".tmp")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump(dataclasses.asdict(obj), f, ensure_ascii=False, indent=1)
+            json.dump(data, f, ensure_ascii=False, indent=1)
         os.replace(tmp, p)
     except BaseException:
         os.unlink(tmp)

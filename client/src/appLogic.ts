@@ -52,7 +52,7 @@ export function tonic_pc(name: string): number {
   return ((pc % 12) + 12) % 12;
 }
 
-/** The page under the top bar: /#drums, /#bpm, or the Harmony page. */
+/** The page under the top bar: /#harmony, /#drums, /#bpm, or the Composer page. */
 export function page_of(hash: string): string {
-  return hash === "#drums" ? "drums" : hash === "#bpm" ? "bpm" : "harmony";
+  return hash === "#drums" ? "drums" : hash === "#bpm" ? "bpm" : hash === "#harmony" ? "harmony" : "composer";
 }

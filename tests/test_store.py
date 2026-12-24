@@ -4,12 +4,13 @@ import dataclasses
 import json
 
 from server import store
-from server.atlas import Alt, Saved, Session, Step
+from server.composer import Saved, Session
+from server.progression import Alt, Step
 
 
 def test_store_roundtrip(tmp_path, monkeypatch):
     """The session survives a save and a load; unknown keys are ignored, missing ones defaulted."""
-    monkeypatch.setenv("ATLAS_DATA", str(tmp_path))
+    monkeypatch.setenv("COMPOSER_DATA", str(tmp_path))
     s = Session(tonic="E♭", bpm=96.0, steps=[Step(cid="I", notes=[39, 55, 58, 63], alts=[Alt(cid="IV", symbol="Ab")])])
     s.history = [list(s.steps)]
     s.saved = [Saved(name="one", tonic="A", mode="minor", steps=list(s.steps), extended=True)]
